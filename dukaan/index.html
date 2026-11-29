@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.29.57">
+<meta name="app-version" content="2026.11.29.58">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -826,8 +826,8 @@ function viewInv(id){const b=DB.bills.find(x=>x.id===id);if(!b){location.hash='#
   if($('#edB'))$('#edB').onclick=()=>{const dp=b.disc!=null?b.disc:(b.lines[0]&&b.lines[0].disc)||0;st.draft={editId:b.id,date:b.date,cust:{name:b.cust?b.cust.name:'',phone:b.cust?b.cust.phone||'':''},lines:b.lines.map(l=>({...l})),disc:String(dp||0),paid:String(b.recv!=null?b.recv:b.paid),mode:b.mode==='Udhaar'?'Due':b.mode,ro:b.ro==null?'':String(b.ro),pdue:b.prevDue?String(b.prevDue):'',pdep:b.prevDep?String(b.prevDep):''};location.hash='#new'};
   twoTap($('#delB'),'Tap again to delete',async()=>{gone('bills',b.id);for(const p of DB.pays.filter(p=>p.bill===b.id))gone('pays',p.id);await persist();location.hash='#bills';setTimeout(()=>flash('Sale invoice '+esc(b.no)+(b.imp?' deleted.':' deleted and stock restored.')),50)})}
 /* ---------- import old sale invoices (totals only) from Excel / CSV ---------- */
-const IMPB=[['date','Date',/date|^dt$/i],['pay','Payable amount',/payable|net\s*amount|nett|final|after\s*disc|to\s*pay/i],['due','Due amount',/due|balance|pending|udh?aa?r|credit|outstanding/i],
-  ['mode','Payment mode',/mode|method|pay(ment)?\s*type|^payment$/i],['cust','Client name',/client|customer|party|name|patient/i],['bill','Bill amount',/bill|gross|total|mrp|amount|value/i],['paid','Paid amount (optional)',/paid|received|recd|receipt/i]];
+const IMPB=[['date','Date',/date|^dt$/i],['paid','Paid amount (optional)',/paid|received|recd|receipt|payment\s*amount|amount\s*paid/i],['pay','Payable amount',/payable|net\s*amount|nett|final|after\s*disc|to\s*pay/i],['due','Due amount',/due|balance|pending|udh?aa?r|credit|outstanding/i],
+  ['mode','Payment mode',/mode|method|pay(ment)?\s*type|^payment$/i],['cust','Client name',/client|customer|party|name|patient/i],['bill','Bill amount',/bill|gross|total|mrp|amount|value/i]];
 function invImpGuess(rows){for(let r=0;r<Math.min(rows.length,15);r++){const row=(rows[r]||[]).map(x=>String(x??'').trim());const m={};
     for(const[k,,re]of IMPB){const i=row.findIndex((c,ci)=>c&&re.test(c)&&!Object.values(m).includes(ci));if(i>=0)m[k]=i}
     if(m.date!=null&&(m.bill!=null||m.pay!=null))return{hr:r,map:m}}
@@ -847,12 +847,12 @@ function invImpRows(){const I=st.bimp,g=(r,k)=>I.map[k]==null?null:r[I.map[k]];c
   for(const[idx,r]of I.rows.entries()){if(idx<=I.hr||!r)continue;const date=invDate(g(r,'date'));const name=String(g(r,'cust')??'').trim().replace(/\s+/g,' ').toUpperCase();
     if(/^(grand\s*)?total\b/i.test(name)||/^(grand\s*)?total\b/i.test(String(g(r,'date')??'').trim()))continue;
     const has=k=>I.map[k]!=null&&String(g(r,k)??'').trim()!=='';let bill=num(g(r,'bill')),pay=has('pay')?num(g(r,'pay')):bill;if(!has('bill'))bill=pay;
-    let due=has('due')?num(g(r,'due')):has('paid')?pay-num(g(r,'paid')):0;
+    const dv=g(r,'due');let due=has('due')&&(typeof dv==='number'||/\d/.test(String(dv)))?num(dv):has('paid')&&String(g(r,'paid')??'').trim()!==''?pay-num(g(r,'paid')):0;
     if(!date||!(pay>0||bill>0)){if(r.some(c=>String(c??'').trim()))bad.push({row:idx+1,why:!date?(String(g(r,'date')??'').trim()?'date not understood: “'+String(g(r,'date')).trim()+'”':'no date'):'no amount',name});continue}
     let nm=name;if(!nm||/^WALK/.test(nm)){if(!nm&&prevName){blank++;if(I.blank==='above')nm=prevName}}else prevName=nm;
     if(!(pay>0))pay=bill;if(bill<pay)bill=pay;due=Math.max(0,Math.min(r2(due),pay));const mode=invMode(g(r,'mode'),due,pay);
     out.push({row:idx+1,date,name:/^WALK/.test(nm)?'':nm,bill:r2(bill),pay:r2(pay),due,paid:r2(pay-due),mode:due>=pay-0.005?'Due':mode})}
-  const seen=new Set(DB.bills.map(b=>b.date+'|'+(b.cust?.name||'').toLowerCase()+'|'+r2(b.total)));for(const x of out)x.dup=seen.has(x.date+'|'+x.name.toLowerCase()+'|'+x.pay);
+  const seen=new Map(DB.bills.map(b=>[b.date+'|'+nameKey(b.cust?.name||'')+'|'+r2(b.total),b]));for(const x of out){const m=seen.get(x.date+'|'+nameKey(x.name)+'|'+x.pay);x.dup=!!m;x.dupB=m||null}
   return{L:out,bad,blank}}
 async function invImpFile(f){try{let rows,sheets=null,sheet='';
     if(/\.csv$|\.txt$/i.test(f.name))rows=readCsvRows(await f.text());
@@ -872,10 +872,10 @@ function viewInvImport(){const I=st.bimp;if(!I){location.hash='#bills';return}co
     ${blank?`<label class="f">${blank} row${blank===1?' has':'s have'} no client name, right under a row that has one. Treat ${blank===1?'it':'them'} as<select class="in" id="bBlank"><option value="walk" ${I.blank!=='above'?'selected':''}>Walk-in customer</option><option value="above" ${I.blank==='above'?'selected':''}>Same client as the row above</option></select></label>`:''}
     ${bad.length?`<div class="msg err" style="margin:0"><b>${bad.length} row${bad.length===1?' was':'s were'} skipped:</b><br>${bad.slice(0,15).map(x=>`Row ${x.row}${x.name?' · '+esc(x.name):''}: ${esc(x.why)}`).join('<br>')}${bad.length>15?'<br>…':''}<br><small>Fix these in Excel and import again. Rows already saved are skipped automatically.</small></div>`:''}
     <div class="grid g2">${['date','cust','bill','pay','due','mode','paid'].map(k=>IMPB.find(x=>x[0]===k)).map(([k,t])=>`<label class="f">${t}<select class="in" data-bmap="${k}">${opt(k)}</select></label>`).join('')}</div>
-    ${nd?`<label class="f">${nd} invoice${nd===1?' looks':'s look'} already saved (same date, customer and amount)<select class="in" id="bDup"><option value="skip" ${I.dup==='skip'?'selected':''}>Skip them (recommended)</option><option value="add" ${I.dup==='add'?'selected':''}>Import them again anyway</option></select></label>`:''}
+    ${nd?`<div class="msg" style="margin:0"><b>${nd} row${nd===1?' is':'s are'} already in My Shop</b> (same date, customer and amount), so ${nd===1?'it is':'they are'} skipped:<br>${L.filter(x=>x.dup).slice(0,10).map(x=>`Row ${x.row} · ${esc(x.name||'Walk-in')} · ${dl(x.date)} · ${inr(x.pay)} → <a href="#inv/${x.dupB.id}">${esc(x.dupB.no)}</a>${x.dupB.imp?` <small class="note">(imported from ${esc(x.dupB.impFile||'a file')})</small>`:' <small class="note">(made in My Shop)</small>'}`).join('<br>')}</div><label class="f">${nd} invoice${nd===1?' looks':'s look'} already saved (same date, customer and amount)<select class="in" id="bDup"><option value="skip" ${I.dup==='skip'?'selected':''}>Skip them (recommended)</option><option value="add" ${I.dup==='add'?'selected':''}>Import them again anyway</option></select></label>`:''}
     <div class="grid g2" style="gap:8px"><div class="kpi"><span>Bill amount</span><b>${inr(T.b)}</b></div><div class="kpi"><span>Payable (sales)</span><b>${inr(T.p)}</b></div><div class="kpi"><span>Received</span><b>${inr(T.p-T.d)}</b></div><div class="kpi"><span>Due</span><b class="red">${inr(T.d)}</b></div></div>
     <div style="overflow-x:auto"><table class="t"><thead><tr><th>Date</th><th>Client</th><th class="r">Bill</th><th class="r">Payable</th><th class="r">Due</th><th>Mode</th><th></th></tr></thead><tbody>
-     ${L.slice(0,40).map(x=>`<tr style="${x.dup&&I.dup!=='add'?'opacity:.45':''}"><td>${dl(x.date)}</td><td>${esc(x.name||'Walk-in')}</td><td class="r">${inr(x.bill)}</td><td class="r">${inr(x.pay)}</td><td class="r">${x.due?`<span class="red">${inr(x.due)}</span>`:'—'}</td><td>${esc(modeL(x.mode))}</td><td>${x.dup?'<span class="pill p-gry">Already saved</span>':''}</td></tr>`).join('')}</tbody></table></div>
+     ${L.slice(0,40).map(x=>`<tr style="${x.dup&&I.dup!=='add'?'opacity:.45':''}"><td>${dl(x.date)}</td><td>${esc(x.name||'Walk-in')}</td><td class="r">${inr(x.bill)}</td><td class="r">${inr(x.pay)}</td><td class="r">${x.due?`<span class="red">${inr(x.due)}</span>`:'—'}</td><td>${esc(modeL(x.mode))}</td><td>${x.dup?`<a class="pill p-gry" href="#inv/${x.dupB.id}" title="Open the saved invoice">Saved as ${esc(x.dupB.no)}${x.dupB.imp?'':' (made in app)'}</a>`:''}</td></tr>`).join('')}</tbody></table></div>
     ${L.length>40?`<p class="note" style="margin:0">…and ${L.length-40} more.</p>`:''}
     ${!L.length?'<p class="msg err">No invoices found. Check that “Date” and “Bill amount” point to the right columns.</p>':''}
     <ul class="note" style="margin:0;padding-left:18px">
