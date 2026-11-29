@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.28.50">
+<meta name="app-version" content="2026.11.29.51">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1095,18 +1095,49 @@ function viewParties(tab){tab=tab==='sup'?'sup':'cust';
   $('#view').innerHTML=`<div class="row"><h2 class="sp">Parties</h2><a class="btn sm" href="#perf">📈 Customer performance</a></div>
    <div class="chips"><a class="chip ${tab==='cust'?'on':''}" href="#parties" style="display:flex;align-items:center;text-decoration:none">Customers (due)</a><a class="chip ${tab==='sup'?'on':''}" href="#parties/sup" style="display:flex;align-items:center;text-decoration:none">Suppliers (party payment)</a></div>
    <input class="in" id="pq" type="search" placeholder="Search ${tab==='sup'?'supplier':'customer'}" value="${esc(st.pq)}"><section class="card" id="pl"></section>
-   <details class="card" ${tab==='sup'&&!DB.sups.length?'open':''}><summary style="font-weight:800;cursor:pointer">+ Add a ${tab==='sup'?'supplier / distributor':'customer'}</summary><form id="pf" class="grid g2" style="margin-top:12px"><label class="f">Name<input class="in" id="pn" required></label><label class="f">Mobile<input class="in" id="pp" inputmode="tel"></label><button class="btn pri">Add ${tab==='sup'?'supplier':'customer'}</button></form></details>`;
+   <details class="card" ${tab==='sup'&&!DB.sups.length?'open':''}><summary style="font-weight:800;cursor:pointer">+ Add a ${tab==='sup'?'supplier / distributor':'customer'}</summary><form id="pf" class="grid g2" style="margin-top:12px"><label class="f">Name<input class="in" id="pn" required></label><label class="f">Mobile<input class="in" id="pp" inputmode="tel"></label><button class="btn pri">Add ${tab==='sup'?'supplier':'customer'}</button></form></details><div id="pch"></div>`;
   const ym=today().slice(0,7);
   const draw=()=>{const q=st.pq.trim().toLowerCase();
     if(tab==='sup'){const L=DB.sups.filter(x=>!q||x.name.toLowerCase().includes(q)||(x.phone||'').includes(q)).map(c=>({c,m:DB.spays.filter(p=>p.sup===c.id&&p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0)})).sort((a,b)=>b.m-a.m||a.c.name.localeCompare(b.c.name));
       const tot=DB.spays.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0);
+      partyChart(q?L.map(x=>x.c):[],'sup');
       $('#pl').innerHTML=L.length?`<p class="note" style="margin:0 0 4px">Paid to parties in ${ymL(ym)}: <b style="color:var(--ink)">${inr(tot)}</b></p><div class="list">${L.map(({c,m})=>`<a class="li" href="#sup/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${inr(m)}<br><small class="note">paid this month</small></span></a>`).join('')}</div>`:'<p class="empty">No suppliers yet. Add your distributors below, then record each payment you make to them.</p>';return}
     const L=DB.custs.map(c=>({c,d:dueOf(c.id)})).filter(x=>!q||x.c.name.toLowerCase().includes(q)||(x.c.phone||'').includes(q)).sort((a,b)=>b.d-a.d||a.c.name.localeCompare(b.c.name));
-    const tot=L.reduce((s,x)=>s+Math.max(0,x.d),0);
+    const tot=L.reduce((s,x)=>s+Math.max(0,x.d),0);partyChart(q?L.map(x=>x.c):[],'cust');
     $('#pl').innerHTML=L.length?`<p class="note" style="margin:0 0 4px">Total to collect: <b class="red">${inr(tot)}</b></p><div class="list">${L.map(({c,d})=>`<a class="li" href="#party/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${d>0.5?`<span class="red">${inr(d)}</span><br><small class="note">to collect</small>`:d<-0.5?`<span class="grn">${inr(-d)}</span><br><small class="note">advance</small>`:'<span class="pill p-grn">Settled</span>'}</span></a>`).join('')}</div>`:'<p class="empty">No customers yet. They are added when you save a sale invoice with a customer name.</p>'};
   $('#pq').oninput=e=>{st.pq=e.target.value;draw()};
   $('#pf').onsubmit=async e=>{e.preventDefault();const n=$('#pn').value.trim();if(!n)return;const rec={id:uid(),name:n,phone:$('#pp').value.trim(),t:Date.now()};
     if(tab==='sup'){DB.sups.push(rec);await persist();location.hash='#sup/'+rec.id;return}DB.custs.push(rec);await persist();viewParties(tab);flash('✓ Customer added.')};draw()}
+/* monthly line chart for the parties matching the search */
+const PCOL=['#257de0','#f47230','#00b894','#f2a600'],MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function partyChart(list,kind){const el=$('#pch');if(!el)return;if(!list.length){el.innerHTML='';return}
+  const rec=kind==='sup'?c=>DB.spays.filter(p=>p.sup===c.id).map(p=>[p.date,p.amt]):c=>DB.bills.filter(b=>b.cust&&b.cust.id===c.id).map(b=>[b.date,b.total]);
+  const R=new Map(list.map(c=>[c.id,rec(c)]));const cy=today().slice(0,4);
+  const yrs=[...new Set([cy,...[...R.values()].flat().map(x=>x[0].slice(0,4))])].sort().reverse();
+  if(!st.pqy||!yrs.includes(st.pqy))st.pqy=yrs.find(y=>[...R.values()].some(a=>a.some(x=>x[0].startsWith(y))))||cy;const Y=st.pqy;
+  const ser=list.map(c=>{const m=Array(12).fill(0);for(const[d,v]of R.get(c.id))if(d.startsWith(Y))m[+d.slice(5,7)-1]+=v;return{c,m:m.map(r2),t:r2(m.reduce((a,b)=>a+b,0))}})
+    .sort((a,b)=>b.t-a.t||a.c.name.localeCompare(b.c.name));const S=ser.slice(0,4),more=ser.length-S.length;
+  const last=Y===cy?+today().slice(5,7):12;const W=Math.max(300,Math.min(760,(el.clientWidth||$('#view').clientWidth||360)-30)),H=Math.round(Math.min(260,Math.max(200,W*.6))),L=46,Rt=10,T=14,B=26,pw=W-L-Rt,ph=H-T-B;
+  const mx=Math.max(0,...S.flatMap(x=>x.m));const step=(()=>{if(!mx)return 100;const r=mx/4,p=10**Math.floor(Math.log10(r)),n=r/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p})();const top=step*4;
+  const X=i=>L+pw*i/11,Yv=v=>T+ph-(v/top)*ph;const kf=v=>v>=1e5?'₹'+r2(v/1e5)+'L':v>=1e3?'₹'+r2(v/1e3)+'k':'₹'+Math.round(v);
+  const grid=[0,1,2,3,4].map(k=>`<line x1="${L}" x2="${W-Rt}" y1="${Yv(step*k)}" y2="${Yv(step*k)}" stroke="var(--line)" stroke-width="1" ${k?'stroke-dasharray="3 4"':''}/><text x="${L-8}" y="${Yv(step*k)+4}" text-anchor="end" font-size="12" fill="var(--muted)">${kf(step*k)}</text>`).join('');
+  const xl=MS.map((m,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--muted)">${W<480?m[0]:m}</text>`).join('');
+  const lines=S.map((x,k)=>{const pts=x.m.slice(0,last).map((v,i)=>[X(i),Yv(v)]);const col=PCOL[k];
+    return`<path d="${pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`+
+      pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${col}" stroke="var(--card)" stroke-width="2"/>`).join('')}).join('');
+  const hit=MS.map((m,i)=>i<last?`<rect data-pm="${i}" x="${X(i)-pw/22}" y="${T}" width="${pw/11}" height="${ph}" fill="transparent" style="cursor:pointer"/>`:'').join('');
+  const title=kind==='sup'?'Monthly payments':'Monthly sales';const one=S.length===1;
+  el.innerHTML=`<section class="card stack"><div class="row" style="flex-wrap:nowrap"><h2 class="sp" style="min-width:0">${title}${one?' · '+esc(S[0].c.name):''}</h2><select class="in" id="pqy" style="width:auto;min-height:36px" aria-label="Year">${yrs.map(y=>`<option ${y===Y?'selected':''}>${y}</option>`).join('')}</select></div>
+   ${one?`<p class="note" style="margin:0">${Y} total: <b style="color:var(--ink)">${inr(S[0].t)}</b></p>`:`<div class="row" style="gap:6px 14px;flex-wrap:wrap">${S.map((x,k)=>`<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:14px;height:3px;border-radius:2px;background:${PCOL[k]};display:inline-block"></i><a href="#${kind==='sup'?'sup':'party'}/${x.c.id}" style="color:var(--ink);font-weight:700">${esc(x.c.name)}</a> <span class="note">${inr(x.t)}</span></span>`).join('')}</div>`}
+   <div style="position:relative"><svg id="pcs" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title} in ${Y}: ${S.map(x=>esc(x.c.name)+' '+inr(x.t)).join(', ')}">${grid}${xl}<line id="pcx" x1="0" x2="0" y1="${T}" y2="${T+ph}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>${lines}${hit}</svg>
+    <div id="pct" class="note" style="min-height:1.4em;margin-top:2px">${S.some(x=>x.t)?'Tap a month to see the amounts.':`No ${kind==='sup'?'payments':'sales'} in ${Y}.`}</div></div>
+   ${more?`<p class="note" style="margin:0">Showing the top 4 of ${ser.length} matches. Type more of the name to narrow it down.</p>`:''}
+   <details><summary class="note" style="cursor:pointer">Month-by-month table</summary><div style="overflow-x:auto"><table class="t"><thead><tr><th>Month</th>${S.map(x=>`<th class="r">${esc(x.c.name)}</th>`).join('')}</tr></thead><tbody>
+    ${MS.map((m,i)=>i<last?`<tr><td>${m} ${Y.slice(2)}</td>${S.map(x=>`<td class="r">${x.m[i]?inr(x.m[i]):'—'}</td>`).join('')}</tr>`:'').join('')}<tr><td><b>Total</b></td>${S.map(x=>`<td class="r"><b>${inr(x.t)}</b></td>`).join('')}</tr></tbody></table></div></details></section>`;
+  $('#pqy').onchange=e=>{st.pqy=e.target.value;partyChart(list,kind)};
+  const show=i=>{const x=$('#pcx');x.setAttribute('x1',X(i));x.setAttribute('x2',X(i));x.setAttribute('visibility','visible');
+    $('#pct').innerHTML=`<b style="color:var(--ink)">${MS[i]} ${Y}</b> · `+S.map((s2,k)=>`<span style="white-space:nowrap">${one?'':`<i style="width:10px;height:3px;background:${PCOL[k]};display:inline-block;vertical-align:middle;margin-right:4px"></i>${esc(s2.c.name)} `}<b style="color:var(--ink)">${inr(s2.m[i])}</b></span>`).join(' · ')};
+  $$('#pcs [data-pm]').forEach(r=>{r.onclick=r.onmouseenter=()=>show(+r.dataset.pm)})}
 function viewSup(id){const c=supById(id);if(!c){location.hash='#parties/sup';return}
   const P=DB.spays.filter(p=>p.sup===id).sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);const ym=today().slice(0,7);
   const mTot=P.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0),all=P.reduce((s,p)=>s+p.amt,0);
