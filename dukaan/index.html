@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.29.51">
+<meta name="app-version" content="2026.11.29.52">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -90,7 +90,7 @@ nav.nav svg{width:22px;height:22px;flex:none}
  header.side .top{justify-content:space-between}
  main{padding:14px 14px 110px}
  nav.nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:30;height:66px;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(16,32,29,.12);display:flex;justify-content:space-around;align-items:center}
- nav.nav a{flex-direction:column;gap:2px;font-size:10.5px;width:64px;height:54px;justify-content:center}
+ nav.nav a{flex-direction:column;gap:2px;font-size:10px;flex:1 1 0;min-width:0;max-width:64px;height:54px;justify-content:center;white-space:nowrap}
  nav.nav a.fab{width:56px;height:56px;flex:none;margin-top:-28px;border-radius:18px;background:var(--acc);color:#fff;box-shadow:0 10px 22px rgba(15,118,110,.4)}
  nav.nav a.fab span{display:none}nav.nav a.fab svg{width:28px;height:28px}
  nav.nav a.dsk{display:none}
@@ -166,7 +166,7 @@ const dl=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y.slice
 const expL=s=>s?s.slice(5,7)+'/'+s.slice(2,4):'';
 const monthsLeft=e=>{if(!e)return 999;const t=new Date();return(+e.slice(0,4)*12+ +e.slice(5,7))-(t.getFullYear()*12+t.getMonth()+1)};
 const phoneWA=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===10)d='91'+d;return d};
-const ICON={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<path d="M12 5v14M5 12h14"/>',bills:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',stock:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>',parties:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'};
+const ICON={pill:'<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.2 7.9l5.6 8"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<path d="M12 5v14M5 12h14"/>',bills:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',stock:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>',parties:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'};
 const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 /* ---------- encrypted storage (AES-256-GCM, key from your PIN with PBKDF2) ---------- */
@@ -342,7 +342,7 @@ function lockNow(){clearTimeout(syncTimer);DB=null;KEYOBJ=null;PIN=null;st.draft
 ['click','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{if(DB)idle()},{passive:true}));
 
 /* ---------- shell ---------- */
-const NAV=[['home','Home','home'],['bills','Invoices','bills'],['new','New sale','plus','fab'],['stock','Stock','stock'],['parties','Parties','parties'],['summary','Summary','chart','dsk'],['settings','Settings','set','dsk']];
+const NAV=[['home','Home','home'],['bills','Invoices','bills'],['new','New sale','plus','fab'],['stock','Stock','stock'],['parties','Parties','parties'],['buyers','Who buys','pill'],['summary','Summary','chart','dsk'],['settings','Settings','set','dsk']];
 function boot(){
   $('#app').innerHTML=`<div class="shell"><header class="side"><div class="top"><div class="brand"><div class="logo">₹</div><span id="shopName"></span><span id="syncDot" class="pill" hidden></span></div>
    <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="backbtn hide-d" type="button" data-back hidden aria-label="Go back to the previous page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back</button><a class="btn sm hide-d" href="../" aria-label="Open Money Diary" title="Money Diary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h5"/></svg><span>Money Diary</span></a><a class="btn sm hide-d" href="#settings" aria-label="Settings">${ic('set').replace('<svg','<svg width="20" height="20"')}</a></div></div>
@@ -361,7 +361,7 @@ const navHist=[];
 function goBack(btn){btn.classList.add('flash');setTimeout(()=>{btn.classList.remove('flash');if(navHist.length<2)return;navHist.pop();location.hash=navHist[navHist.length-1]},300)}
 function render(){const{r,a}=route();{const h=location.hash&&location.hash!=='#'?location.hash:'#home';if(navHist[navHist.length-1]!==h)navHist.push(h);if(navHist.length>50)navHist.shift();$$('[data-back]').forEach(b=>{b.hidden=navHist.length<2;b.onclick=()=>goBack(b)})}$('#shopName').textContent=DB.shop.name||'My Shop';
   const nr=r==='perf'?'parties':r==='inv'?'bills':r==='party'||r==='sup'?'parties':r==='item'?'stock':r;$$('nav.nav a').forEach(x=>x.classList.toggle('on',x.dataset.r===nr));
-  ({home:viewHome,new:viewNew,bills:()=>viewBills(a),inv:()=>viewInv(a),stock:()=>viewStock(a),item:()=>viewItem(a),parties:()=>viewParties(a),summary:viewSummary,perf:viewPerf,party:()=>viewParty(a),sup:()=>viewSup(a),settings:()=>viewSettings(a)}[r]||viewHome)();scrollTo(0,0)}
+  ({home:viewHome,new:viewNew,bills:()=>viewBills(a),inv:()=>viewInv(a),stock:()=>viewStock(a),item:()=>viewItem(a),parties:()=>viewParties(a),buyers:viewBuyers,summary:viewSummary,perf:viewPerf,party:()=>viewParty(a),sup:()=>viewSup(a),settings:()=>viewSettings(a)}[r]||viewHome)();scrollTo(0,0)}
 
 /* ---------- home ---------- */
 function alerts(){const ex=[],soon=[],low=[];
@@ -1138,6 +1138,36 @@ function partyChart(list,kind){const el=$('#pch');if(!el)return;if(!list.length)
   const show=i=>{const x=$('#pcx');x.setAttribute('x1',X(i));x.setAttribute('x2',X(i));x.setAttribute('visibility','visible');
     $('#pct').innerHTML=`<b style="color:var(--ink)">${MS[i]} ${Y}</b> · `+S.map((s2,k)=>`<span style="white-space:nowrap">${one?'':`<i style="width:10px;height:3px;background:${PCOL[k]};display:inline-block;vertical-align:middle;margin-right:4px"></i>${esc(s2.c.name)} `}<b style="color:var(--ink)">${inr(s2.m[i])}</b></span>`).join(' · ')};
   $$('#pcs [data-pm]').forEach(r=>{r.onclick=r.onmouseenter=()=>show(+r.dataset.pm)})}
+/* ---------- Who buys: medicines a party takes, and parties that take a medicine ---------- */
+function buyLines(){const out=[];for(const b of DB.bills){if(b.imp)continue;for(const l of b.lines||[]){if(!l||!l.name||!(+l.qty))continue;const it=l.itemId?itemById(l.itemId):null;
+  out.push({b,cid:b.cust?b.cust.id:'walkin',cname:b.cust?b.cust.name:'Walk-in customers',iid:l.itemId||'',name:String(it?it.name:l.name).toUpperCase(),mrp:+l.rate||0,qty:+l.qty,amt:lineCalc(l).amt,date:b.date})}}return out}
+function viewBuyers(){st.bw1=st.bw1||'';st.bw2=st.bw2||'';
+  $('#view').innerHTML=`<div class="row"><h2 class="sp">Who buys what</h2></div>
+   <div class="two"><section class="card stack"><h3 style="margin:0">Medicines a party takes</h3><input class="in" id="bw1" type="search" placeholder="Type a party name" value="${esc(st.bw1)}" autocomplete="off"><div id="bwr1"></div></section>
+   <section class="card stack"><h3 style="margin:0">Parties who take a medicine</h3><input class="in" id="bw2" type="search" placeholder="Type a medicine name" value="${esc(st.bw2)}" autocomplete="off" style="text-transform:uppercase"><div id="bwr2"></div></section></div>
+   ${DB.bills.some(b=>b.imp)?'<p class="note">Invoices imported from Excel have only totals (no medicine list), so they are not counted here.</p>':''}`;
+  const L=buyLines();const lastOf=a=>a.reduce((m,x)=>x.date>m?x.date:m,'');
+  const agg=(rows,keyF,lab)=>{const G=new Map();for(const x of rows){const k=keyF(x);const g=G.get(k)||{k,lab:lab(x),x,qty:0,amt:0,inv:new Set(),last:''};g.qty+=x.qty;g.amt+=x.amt;g.inv.add(x.b.id);if(x.date>g.last)g.last=x.date;G.set(k,g)}
+    return[...G.values()].sort((a,b)=>b.inv.size-a.inv.size||b.amt-a.amt||a.lab.localeCompare(b.lab))};
+  const row=(g,href,sub)=>`<a class="li" href="${href}"><span class="t"><b>${g.lab}</b><small>${sub}</small></span><span class="a">${inr(g.amt)}<br><small class="note">${r2(g.qty)} qty</small></span></a>`;
+  const pick=(id,items,sel,attr)=>items.length>1?`<div class="chips" style="margin:0 0 8px">${items.map(x=>`<button type="button" class="chip ${x.k===sel?'on':''}" data-${attr}="${esc(x.k)}">${esc(x.lab)}</button>`).join('')}</div>`:'';
+  const d1=()=>{const q=st.bw1.trim().toLowerCase(),el=$('#bwr1');if(!q){el.innerHTML='<p class="note" style="margin:0">Type part of a customer’s name or mobile number.</p>';return}
+    const P=[...DB.custs.filter(c=>c.name.toLowerCase().includes(q)||(c.phone||'').includes(q)).map(c=>({k:c.id,lab:c.name})),...('walk-in'.includes(q)||'walkin'.includes(q)?[{k:'walkin',lab:'Walk-in customers'}]:[])];
+    if(!P.length){el.innerHTML='<p class="empty">No party with that name.</p>';return}
+    if(!P.some(p=>p.k===st.bwP))st.bwP=(P.find(p=>p.lab.toLowerCase()===q)||P[0]).k;const p=P.find(x=>x.k===st.bwP);
+    const R=agg(L.filter(x=>x.cid===p.k),x=>x.iid||x.name,x=>esc(x.name)+(DB.items.filter(i=>i.name===x.name).length>1?` <small class="note">MRP ${inr(x.mrp)}</small>`:''));
+    el.innerHTML=pick('bwp',P,st.bwP,'bwp')+`<p class="note" style="margin:0 0 4px">${p.k==='walkin'?'<b style="color:var(--ink)">Walk-in customers</b>':`<a href="#party/${p.k}" style="color:var(--ink);font-weight:800">${esc(p.lab)}</a>`} · ${R.length} medicine${R.length===1?'':'s'}${R.length?' · '+inr(R.reduce((s,g)=>s+g.amt,0)):''}</p>`+
+      (R.length?`<div class="list">${R.map(g=>row(g,g.x.iid&&itemById(g.x.iid)?'#item/'+g.x.iid:'#stock',`${g.inv.size} time${g.inv.size===1?'':'s'} · last ${dl(g.last)}`)).join('')}</div>`:'<p class="empty">No medicines on this party’s invoices yet.</p>');
+    $$('[data-bwp]').forEach(b=>b.onclick=()=>{st.bwP=b.dataset.bwp;d1()})};
+  const d2=()=>{const q=st.bw2.trim().toUpperCase(),el=$('#bwr2');if(!q){el.innerHTML='<p class="note" style="margin:0">Type part of a medicine name.</p>';return}
+    const names=[...new Set([...DB.items.map(i=>i.name),...L.map(x=>x.name)])].filter(n=>n.includes(q)).sort((a,b)=>(a.startsWith(q)?0:1)-(b.startsWith(q)?0:1)||a.localeCompare(b)).slice(0,12).map(n=>({k:n,lab:n}));
+    if(!names.length){el.innerHTML='<p class="empty">No medicine with that name.</p>';return}
+    if(!names.some(n=>n.k===st.bwM))st.bwM=(names.find(n=>n.k===q)||names[0]).k;const M=st.bwM;
+    const R=agg(L.filter(x=>x.name===M),x=>x.cid,x=>esc(x.cname));const its=DB.items.filter(i=>i.name===M);
+    el.innerHTML=pick('bwm',names,M,'bwm')+`<p class="note" style="margin:0 0 4px">${its.length?its.map(i=>`<a href="#item/${i.id}" style="color:var(--ink);font-weight:800">${esc(M)}${its.length>1?' · MRP '+inr(i.price):''}</a>`).join(', '):`<b style="color:var(--ink)">${esc(M)}</b>`} · ${R.length} part${R.length===1?'y':'ies'}${R.length?' · '+r2(R.reduce((s,g)=>s+g.qty,0))+' qty sold':''}</p>`+
+      (R.length?`<div class="list">${R.map(g=>row(g,g.k==='walkin'?'#bills':'#party/'+g.k,`${g.inv.size} time${g.inv.size===1?'':'s'} · last ${dl(g.last)}`)).join('')}</div>`:'<p class="empty">Nobody has bought this medicine yet.</p>');
+    $$('[data-bwm]').forEach(b=>b.onclick=()=>{st.bwM=b.dataset.bwm;d2()})};
+  $('#bw1').oninput=e=>{st.bw1=e.target.value;d1()};$('#bw2').oninput=e=>{st.bw2=e.target.value;d2()};d1();d2()}
 function viewSup(id){const c=supById(id);if(!c){location.hash='#parties/sup';return}
   const P=DB.spays.filter(p=>p.sup===id).sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);const ym=today().slice(0,7);
   const mTot=P.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0),all=P.reduce((s,p)=>s+p.amt,0);
