@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.29.59">
+<meta name="app-version" content="2026.11.29.60">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1153,10 +1153,15 @@ function viewParties(tab){tab=tab==='sup'?'sup':'cust';
    <details class="card" ${tab==='sup'&&!DB.sups.length?'open':''}><summary style="font-weight:800;cursor:pointer">+ Add a ${tab==='sup'?'supplier / distributor':'customer'}</summary><form id="pf" class="grid g2" style="margin-top:12px"><label class="f">Name<input class="in" id="pn" required></label><label class="f">Mobile<input class="in" id="pp" inputmode="tel"></label><button class="btn pri">Add ${tab==='sup'?'supplier':'customer'}</button></form></details><div id="pch"></div>`;
   const ym=today().slice(0,7);
   const draw=()=>{const q=st.pq.trim().toLowerCase();
-    if(tab==='sup'){const L=DB.sups.filter(x=>!q||x.name.toLowerCase().includes(q)||(x.phone||'').includes(q)).map(c=>({c,m:DB.spays.filter(p=>p.sup===c.id&&p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0)})).sort((a,b)=>b.m-a.m||a.c.name.localeCompare(b.c.name));
+    if(tab==='sup'){const ms=[...new Set([today().slice(0,7),...DB.spays.map(p=>p.date.slice(0,7))])].sort().reverse();if(!st.sym||!ms.includes(st.sym))st.sym=today().slice(0,7);const ym=st.sym;
+      const L=DB.sups.filter(x=>!q||x.name.toLowerCase().includes(q)||(x.phone||'').includes(q)).map(c=>({c,m:DB.spays.filter(p=>p.sup===c.id&&p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0)})).sort((a,b)=>b.m-a.m||a.c.name.localeCompare(b.c.name));
       const tot=DB.spays.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0);
       partyChart(q?L.map(x=>x.c):[],'sup');
-      $('#pl').innerHTML=L.length?`<p class="note" style="margin:0 0 4px">Paid to parties in ${ymL(ym)}: <b style="color:var(--ink)">${inr(tot)}</b></p><div class="list">${L.map(({c,m})=>`<a class="li" href="#sup/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${inr(m)}<br><small class="note">paid this month</small></span></a>`).join('')}</div>`:'<p class="empty">No suppliers yet. Add your distributors below, then record each payment you make to them.</p>';return}
+      const np=DB.spays.filter(p=>p.date.startsWith(ym)).length;
+      $('#pl').innerHTML=L.length?`<div class="row" style="flex-wrap:nowrap;margin:0 0 8px"><label class="sp note" for="psym" style="min-width:0">Month</label><select class="in" id="psym" style="width:auto;min-height:36px">${ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${ymL(m)}</option>`).join('')}</select></div>
+        <div class="kpi" style="margin-bottom:8px"><span>Paid to suppliers in ${ymL(ym)}</span><b class="red" style="font-size:22px">${inr(tot)}</b><small class="note">${np} payment${np===1?'':'s'} · ${L.filter(x=>x.m>0).length} supplier${L.filter(x=>x.m>0).length===1?'':'s'}</small></div>
+        <div class="list">${L.map(({c,m})=>`<a class="li" href="#sup/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${m?`<span class="red">${inr(m)}</span>`:'<span class="note">₹0</span>'}<br><small class="note">paid in ${ymL(ym)}</small></span></a>`).join('')}</div>`:'<p class="empty">No suppliers yet. Add your distributors below, then record each payment you make to them.</p>';
+      if($('#psym'))$('#psym').onchange=e=>{st.sym=e.target.value;draw()};return}
     const L=DB.custs.map(c=>({c,d:dueOf(c.id)})).filter(x=>!q||x.c.name.toLowerCase().includes(q)||(x.c.phone||'').includes(q)).sort((a,b)=>b.d-a.d||a.c.name.localeCompare(b.c.name));
     const tot=L.reduce((s,x)=>s+Math.max(0,x.d),0);partyChart(q?L.map(x=>x.c):[],'cust');
     $('#pl').innerHTML=L.length?`<p class="note" style="margin:0 0 4px">Total to collect: <b class="red">${inr(tot)}</b></p><div class="list">${L.map(({c,d})=>`<a class="li" href="#party/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${d>0.5?`<span class="red">${inr(d)}</span><br><small class="note">to collect</small>`:d<-0.5?`<span class="grn">${inr(-d)}</span><br><small class="note">advance</small>`:'<span class="pill p-grn">Settled</span>'}</span></a>`).join('')}</div>`:'<p class="empty">No customers yet. They are added when you save a sale invoice with a customer name.</p>'};
@@ -1228,8 +1233,8 @@ function viewSup(id){const c=supById(id);if(!c){location.hash='#parties/sup';ret
   const mTot=P.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0),all=P.reduce((s,p)=>s+p.amt,0);
   $('#view').innerHTML=`<div class="row"><a class="btn sm" href="#parties/sup">← Suppliers</a></div>
    <div class="two"><section class="card stack"><div class="row"><div class="sp"><h2>${esc(c.name)}</h2><span class="note">${esc(c.phone||'No mobile number')}</span></div>
-    <div style="text-align:right"><span class="note">Paid in ${ymL(ym)}</span><br><b style="font-size:22px">${inr(mTot)}</b></div></div>${partyTools('sup',c)}
-    <h3>Payments made · total ${inr(all)}</h3>${P.length?`<table class="t"><thead><tr><th>Date</th><th>Details</th><th class="r">Amount</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td>${dl(p.date)}</td><td>${esc(p.mode)}${p.ref?' · Bill '+esc(p.ref):''}${p.note?' · '+esc(p.note):''}</td><td class="r">${inr(p.amt)}</td><td class="r"><button class="btn sm red" data-ds="${p.id}" type="button" style="min-height:28px;padding:0 8px" aria-label="Delete payment">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No payments yet.</p>'}</section>
+    <div style="text-align:right"><span class="note">Paid in ${ymL(ym)}</span><br><b class="red" style="font-size:22px">${inr(mTot)}</b></div></div>${partyTools('sup',c)}
+    <h3>Payments made · total ${inr(all)}</h3>${P.length?`<table class="t"><thead><tr><th>Date</th><th>Details</th><th class="r">Amount</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td>${dl(p.date)}</td><td>${esc(p.mode)}${p.ref?' · Bill '+esc(p.ref):''}${p.note?' · '+esc(p.note):''}</td><td class="r red">${inr(p.amt)}</td><td class="r"><button class="btn sm red" data-ds="${p.id}" type="button" style="min-height:28px;padding:0 8px" aria-label="Delete payment">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No payments yet.</p>'}</section>
    <section class="card stack"><h2>Pay this party</h2><p class="note" style="margin:0">Each payment is taken out of that month's nett.</p>
     <div class="grid g2"><label class="f">Amount ₹<input class="in" id="sa" inputmode="decimal"></label><label class="f">Mode<select class="in" id="sm2"><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option></select></label>
     <label class="f">Date${dateBox('sd',today())}</label><label class="f">Their bill no. (optional)<input class="in" id="sr"></label></div>
