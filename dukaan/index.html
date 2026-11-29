@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.29.55">
+<meta name="app-version" content="2026.11.29.56">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -300,6 +300,45 @@ const itemById=id=>DB.items.find(i=>i.id===id);
 const custById=id=>DB.custs.find(c=>c.id===id);
 const supById=id=>DB.sups.find(c=>c.id===id);
 const gone=(arr,id)=>{DB[arr]=DB[arr].filter(x=>x.id!==id);DB.del[id]=Date.now()};
+const nameKey=n=>String(n||'').trim().replace(/\s+/g,' ').toLowerCase();
+/* move every record of one party into another, then remove the duplicate */
+function mergeCust(fromId,toId){const to=custById(toId),fr=custById(fromId);if(!to||!fr||fromId===toId)return{b:0,p:0};const now=Date.now();let nb=0,np=0;
+  for(const b of DB.bills)if(b.cust&&b.cust.id===fromId){b.cust={...b.cust,id:to.id,name:to.name,phone:to.phone||''};b.t=Math.max(now,(b.t||0)+1);nb++}
+  for(const p of DB.pays)if(p.cust===fromId){p.cust=to.id;p.t=Math.max(now,(p.t||0)+1);np++}
+  if(!to.phone&&fr.phone){to.phone=fr.phone}to.t=now;gone('custs',fromId);return{b:nb,p:np}}
+function mergeSup(fromId,toId){const to=supById(toId),fr=supById(fromId);if(!to||!fr||fromId===toId)return{p:0};const now=Date.now();let np=0;
+  for(const p of DB.spays)if(p.sup===fromId){p.sup=to.id;p.t=Math.max(now,(p.t||0)+1);np++}
+  for(const x of DB.ins||[])if(x.sup===fromId){x.sup=to.id;x.t=Math.max(now,(x.t||0)+1)}
+  if(!to.phone&&fr.phone)to.phone=fr.phone;to.t=now;gone('sups',fromId);return{p:np}}
+/* Modify + Delete panel shared by customers and suppliers */
+function partyTools(kind,c){const isS=kind==='sup';const nb=isS?0:DB.bills.filter(b=>b.cust&&b.cust.id===c.id).length,np=isS?DB.spays.filter(p=>p.sup===c.id).length:DB.pays.filter(p=>p.cust===c.id).length;
+  return`<div class="row" style="gap:8px"><button type="button" class="btn sm" id="ptMod">✎ Modify</button><button type="button" class="btn sm red" id="ptDel">🗑 Delete</button></div>
+   <div id="ptEdit" class="stack" hidden style="background:var(--mist,rgba(127,127,127,.1));border-radius:12px;padding:12px">
+    <div class="grid g2"><label class="f">Name<input class="in" id="ptN" value="${esc(c.name)}" autocomplete="off"></label><label class="f">Mobile<input class="in" id="ptP" inputmode="tel" value="${esc(c.phone||'')}"></label></div>
+    <p class="note" id="ptMsg" style="margin:0">If you type the exact name of another ${isS?'supplier':'customer'}, both records will be joined into that one.</p>
+    <div class="row"><button type="button" class="btn pri" id="ptSave">Save</button><button type="button" class="btn" id="ptCancel">Cancel</button></div></div>
+   <div id="ptDelBox" class="stack" hidden style="background:var(--mist,rgba(127,127,127,.1));border-radius:12px;padding:12px">
+    <p style="margin:0">${isS?(np?`<b>${esc(c.name)}</b> has ${np} payment${np===1?'':'s'}. Deleting removes the supplier and these payments, and the nett goes up again.`:`Delete <b>${esc(c.name)}</b>?`)
+      :(nb||np?`<b>${esc(c.name)}</b> has ${nb} invoice${nb===1?'':'s'} and ${np} payment${np===1?'':'s'}. Deleting keeps the invoices as walk-in sales (sales and stock do not change), removes the payments${dueOf(c.id)>0.5?`, and drops the due of <b>${inr(dueOf(c.id))}</b>`:''}.<br><small class="note">If this is a duplicate, use ✎ Modify and type the right name instead. That joins the records without losing anything.</small>`:`Delete <b>${esc(c.name)}</b>?`)}</p>
+    <div class="row"><button type="button" class="btn red" id="ptDelGo">Yes, delete</button><button type="button" class="btn" id="ptDelNo">Cancel</button></div></div>`}
+function bindPartyTools(kind,c){const isS=kind==='sup';const list=isS?DB.sups:DB.custs;const back=isS?'#parties/sup':'#parties';
+  $('#ptMod').onclick=()=>{$('#ptEdit').hidden=!$('#ptEdit').hidden;$('#ptDelBox').hidden=true;if(!$('#ptEdit').hidden)$('#ptN').focus()};$('#ptCancel').onclick=()=>{$('#ptEdit').hidden=true;render()};
+  $('#ptDel').onclick=()=>{$('#ptDelBox').hidden=!$('#ptDelBox').hidden;$('#ptEdit').hidden=true};$('#ptDelNo').onclick=()=>{$('#ptDelBox').hidden=true};
+  let target=null;const check=()=>{const k=nameKey($('#ptN').value);target=k?list.find(x=>x.id!==c.id&&nameKey(x.name)===k)||null:null;
+    const m=$('#ptMsg');if(target){const nb=isS?0:DB.bills.filter(b=>b.cust&&b.cust.id===c.id).length,np=isS?DB.spays.filter(p=>p.sup===c.id).length:DB.pays.filter(p=>p.cust===c.id).length;
+      m.innerHTML=`<b style="color:var(--ink)">${esc(target.name)}</b> already exists. Saving will join them: ${isS?`${np} payment${np===1?'':'s'}`:`${nb} invoice${nb===1?'':'s'} and ${np} payment${np===1?'':'s'}`} of “${esc(c.name)}” move into <b style="color:var(--ink)">${esc(target.name)}</b>, and “${esc(c.name)}” is removed.`;$('#ptSave').textContent='Join into '+target.name}
+    else{m.textContent=`If you type the exact name of another ${isS?'supplier':'customer'}, both records will be joined into that one.`;$('#ptSave').textContent='Save'}};
+  $('#ptN').oninput=check;
+  $('#ptSave').onclick=async()=>{const n=$('#ptN').value.trim().replace(/\s+/g,' ');if(!n){flash('Type a name.',1);return}check();
+    if(target){const tn=target.name,r=isS?mergeSup(c.id,target.id):mergeCust(c.id,target.id);if($('#ptP').value.trim()&&!target.phone)target.phone=$('#ptP').value.trim();await persist();location.hash=(isS?'#sup/':'#party/')+target.id;
+      setTimeout(()=>flash(`✓ Joined into ${esc(tn)}: ${isS?r.p+' payment'+(r.p===1?'':'s'):r.b+' invoice'+(r.b===1?'':'s')+' and '+r.p+' payment'+(r.p===1?'':'s')} moved.`),60);return}
+    c.name=n;c.phone=$('#ptP').value.trim();c.t=Date.now();if(!isS)for(const b of DB.bills)if(b.cust&&b.cust.id===c.id){b.cust={...b.cust,name:c.name,phone:c.phone};b.t=Math.max(Date.now(),(b.t||0)+1)}
+    await persist();render();flash('✓ Saved.')};
+  $('#ptDelGo').onclick=async()=>{const nm=c.name;
+    if(isS){for(const p of DB.spays.filter(p=>p.sup===c.id))gone('spays',p.id)}
+    else{for(const b of DB.bills)if(b.cust&&b.cust.id===c.id){b.cust=null;b.t=Math.max(Date.now(),(b.t||0)+1)}for(const p of DB.pays.filter(p=>p.cust===c.id))gone('pays',p.id)}
+    gone(isS?'sups':'custs',c.id);await persist();location.hash=back;setTimeout(()=>flash('✓ '+esc(nm)+' deleted.'),60)}}
+
 const qtyOf=it=>r2(it.batches.reduce((s,b)=>s+qB(it,b),0));
 function goodBatches(it){return it.batches.filter(b=>qB(it,b)>0).sort((a,b)=>(monthsLeft(a.exp)<0)-(monthsLeft(b.exp)<0)||String(a.exp||'9999').localeCompare(String(b.exp||'9999')))}
 function lineCalc(l){const g=0,gross=(+l.qty||0)*(+l.rate||0),d=gross*(+l.disc||0)/100;let amt=gross-d,taxable,tax;
@@ -352,6 +391,9 @@ function boot(){
    <button class="btn hide-m" id="lockB">${ic('lock').replace('<svg','<svg width="18" height="18"')} Lock</button></header>
    <main><div id="flash" class="msg" hidden style="margin-bottom:12px"></div><div id="view" class="stack"></div></main></div>`;
   $('#lockB').onclick=lockNow;idle();render();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}try{localStorage.setItem('dukaan.link',DB.link.key)}catch(e){}askSave();
+  if(!DB.shop.impUpFix){let ch=0;for(const c of [...DB.custs].filter(c=>c.imp&&c.name!==c.name.toUpperCase())){const U=c.name.trim().replace(/\s+/g,' ').toUpperCase();const o=DB.custs.find(x=>x.id!==c.id&&nameKey(x.name)===nameKey(U));
+      if(o)mergeCust(c.id,o.id);else{c.name=U;c.t=Date.now();for(const b of DB.bills)if(b.cust&&b.cust.id===c.id){b.cust={...b.cust,name:U};b.t=Math.max(Date.now(),(b.t||0)+1)}}ch++}
+    DB.shop.impUpFix=1;DB.shop.t=Date.now();if(ch)persist(true).catch(()=>{})}
   {const e=DB.bills.filter(b=>b.imp).map(b=>b.date.slice(0,7)).sort()[0];if(e&&!DB.shop.impLinkFix&&DB.shop.linkFrom&&e<DB.shop.linkFrom){DB.shop.linkFrom=e;DB.shop.impLinkFix=1;DB.shop.t=Date.now();persist(true).catch(()=>{});setTimeout(()=>flash('✓ Your imported sales now go to Money Diary: nett is sent from '+ymL(e)+'. You can change this in Settings.'),400)}}
   syncNow();
 }
@@ -802,13 +844,13 @@ function invMode(v,due,pay){const s=String(v??'').trim().toLowerCase();
   if(/cash/.test(s))return'Cash';if(/upi|g\s*pay|google|phone\s*pe|paytm|bhim|online|qr/.test(s))return'UPI';if(/card|debit|credit\s*card|pos/.test(s))return'Card';if(/bank|neft|imps|rtgs|transfer|cheque|check/.test(s))return'Bank';
   if(/due|credit|udh?aa?r|baki|pending/.test(s))return'Due';return due>=pay-0.5&&pay>0?'Due':'Cash'}
 function invImpRows(){const I=st.bimp,g=(r,k)=>I.map[k]==null?null:r[I.map[k]];const out=[],bad=[];
-  for(const[idx,r]of I.rows.entries()){if(idx<=I.hr||!r)continue;const date=invDate(g(r,'date'));const name=String(g(r,'cust')??'').trim().replace(/\s+/g,' ');
+  for(const[idx,r]of I.rows.entries()){if(idx<=I.hr||!r)continue;const date=invDate(g(r,'date'));const name=String(g(r,'cust')??'').trim().replace(/\s+/g,' ').toUpperCase();
     if(/^(grand\s*)?total\b/i.test(name)||/^(grand\s*)?total\b/i.test(String(g(r,'date')??'').trim()))continue;
     const has=k=>I.map[k]!=null&&String(g(r,k)??'').trim()!=='';let bill=num(g(r,'bill')),pay=has('pay')?num(g(r,'pay')):bill;if(!has('bill'))bill=pay;
     let due=has('due')?num(g(r,'due')):has('paid')?pay-num(g(r,'paid')):0;
     if(!date||!(pay>0||bill>0)){if(r.some(c=>String(c??'').trim()))bad.push(idx+1);continue}
     if(!(pay>0))pay=bill;if(bill<pay)bill=pay;due=Math.max(0,Math.min(r2(due),pay));const mode=invMode(g(r,'mode'),due,pay);
-    out.push({row:idx+1,date,name:name.toUpperCase()==='WALK-IN'||/^walk/i.test(name)?'':name,bill:r2(bill),pay:r2(pay),due,paid:r2(pay-due),mode:due>=pay-0.005?'Due':mode})}
+    out.push({row:idx+1,date,name:name==='WALK-IN'||/^WALK/.test(name)?'':name,bill:r2(bill),pay:r2(pay),due,paid:r2(pay-due),mode:due>=pay-0.005?'Due':mode})}
   const seen=new Set(DB.bills.map(b=>b.date+'|'+(b.cust?.name||'').toLowerCase()+'|'+r2(b.total)));for(const x of out)x.dup=seen.has(x.date+'|'+x.name.toLowerCase()+'|'+x.pay);
   return{L:out,bad}}
 async function invImpFile(f){try{let rows;
@@ -1176,18 +1218,16 @@ function viewSup(id){const c=supById(id);if(!c){location.hash='#parties/sup';ret
   const mTot=P.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s+p.amt,0),all=P.reduce((s,p)=>s+p.amt,0);
   $('#view').innerHTML=`<div class="row"><a class="btn sm" href="#parties/sup">← Suppliers</a></div>
    <div class="two"><section class="card stack"><div class="row"><div class="sp"><h2>${esc(c.name)}</h2><span class="note">${esc(c.phone||'No mobile number')}</span></div>
-    <div style="text-align:right"><span class="note">Paid in ${ymL(ym)}</span><br><b style="font-size:22px">${inr(mTot)}</b></div></div>
+    <div style="text-align:right"><span class="note">Paid in ${ymL(ym)}</span><br><b style="font-size:22px">${inr(mTot)}</b></div></div>${partyTools('sup',c)}
     <h3>Payments made · total ${inr(all)}</h3>${P.length?`<table class="t"><thead><tr><th>Date</th><th>Details</th><th class="r">Amount</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td>${dl(p.date)}</td><td>${esc(p.mode)}${p.ref?' · Bill '+esc(p.ref):''}${p.note?' · '+esc(p.note):''}</td><td class="r">${inr(p.amt)}</td><td class="r"><button class="btn sm red" data-ds="${p.id}" type="button" style="min-height:28px;padding:0 8px" aria-label="Delete payment">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No payments yet.</p>'}</section>
    <section class="card stack"><h2>Pay this party</h2><p class="note" style="margin:0">Each payment is taken out of that month's nett.</p>
     <div class="grid g2"><label class="f">Amount ₹<input class="in" id="sa" inputmode="decimal"></label><label class="f">Mode<select class="in" id="sm2"><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option></select></label>
     <label class="f">Date${dateBox('sd',today())}</label><label class="f">Their bill no. (optional)<input class="in" id="sr"></label></div>
-    <label class="f">Note<input class="in" id="sn2" placeholder="optional"></label><button class="btn pri" id="ssave">Save payment</button>
-    <h3>Supplier details</h3><div class="grid g2"><label class="f">Name<input class="in" id="sn3" value="${esc(c.name)}"></label><label class="f">Mobile<input class="in" id="sp3" inputmode="tel" value="${esc(c.phone||'')}"></label></div>
-    <div class="row"><button class="btn" id="supsave">Save details</button><button class="btn red" id="supdel">Delete supplier</button></div></section></div>`;
+    <label class="f">Note<input class="in" id="sn2" placeholder="optional"></label><button class="btn pri" id="ssave">Save payment</button></section></div>`;bindPartyTools('sup',c);
   $('#ssave').onclick=async()=>{const a=num($('#sa').value);if(!(a>0)){flash('Type the amount you paid.',1);return}
     DB.spays.push({id:uid(),sup:id,date:$('#sd').value||today(),amt:a,mode:$('#sm2').value,ref:$('#sr').value.trim(),note:$('#sn2').value.trim(),t:Date.now()});await persist();render();flash('✓ Payment of '+inr(a)+' to '+esc(c.name)+' saved. Nett is updated.')};
-  $('#supsave').onclick=async()=>{const n=$('#sn3').value.trim();if(!n)return;c.name=n;c.phone=$('#sp3').value.trim();c.t=Date.now();await persist();render();flash('✓ Saved.')};
-  twoTap($('#supdel'),P.length?'Has payments: tap again':'Tap again to delete',async()=>{gone('sups',id);for(const p of P)gone('spays',p.id);await persist();location.hash='#parties/sup'});
+
+
   $$('[data-ds]').forEach(b=>twoTap(b,'Delete?',async()=>{gone('spays',b.dataset.ds);await persist();render();flash('Payment removed.')}))}
 function viewParty(id){const c=custById(id);if(!c){location.hash='#parties';return}const S=DB.shop;
   const ev=[...DB.bills.filter(b=>b.cust&&b.cust.id===id).map(b=>({d:b.date,t:b.t,txt:'Invoice '+b.no,dr:b.total,cr:b.paid,bill:b.id})),...DB.pays.filter(p=>p.cust===id).map(p=>({d:p.date,t:p.t,txt:p.kind==='adj'?(p.note||'Balance set'):(p.kind==='dep'?'Deposit received (':'Payment received (')+p.mode+')'+(p.note&&p.kind!=='dep'?' · '+p.note:''),dr:p.amt<0?-p.amt:0,cr:p.amt>0?p.amt:0,pay:p.id}))].sort((a,b)=>a.d.localeCompare(b.d)||a.t-b.t);
@@ -1195,19 +1235,18 @@ function viewParty(id){const c=custById(id);if(!c){location.hash='#parties';retu
   const msg=`Hello ${c.name},\nYour pending amount at *${S.name||'our shop'}* is *₹${r2(due).toLocaleString('en-IN')}*.${S.upi?`\nPay by UPI: ${S.upi}`:''}\nPlease pay at your convenience. Thank you!`;
   $('#view').innerHTML=`<div class="row"><a class="btn sm" href="#parties">← Customers</a></div>
    <div class="two"><section class="card stack"><div class="row"><div class="sp"><h2>${esc(c.name)}</h2><span class="note">${esc(c.phone||'No mobile number')}</span></div>
-    <div style="text-align:right">${due>0.5?`<span class="note">To collect</span><br><b class="red" style="font-size:22px">${inr(due)}</b>`:due<-0.5?`<span class="note">Advance</span><br><b class="grn" style="font-size:22px">${inr(-due)}</b>`:'<span class="pill p-grn">Settled</span>'}</div></div>
+    <div style="text-align:right">${due>0.5?`<span class="note">To collect</span><br><b class="red" style="font-size:22px">${inr(due)}</b>`:due<-0.5?`<span class="note">Advance</span><br><b class="grn" style="font-size:22px">${inr(-due)}</b>`:'<span class="pill p-grn">Settled</span>'}</div></div>${partyTools('cust',c)}
     <div class="row">${due>0.5?`<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${phoneWA(c.phone)}?text=${encodeURIComponent(msg)}">WhatsApp reminder</a>`:''}${c.phone?`<a class="btn" href="tel:${esc(c.phone)}">Call</a>`:''}<a class="btn" href="#new" id="billFor">New sale invoice</a></div>
     <h3>Account</h3>${ev.length?`<table class="t"><thead><tr><th>Date</th><th>Details</th><th class="r">Invoice</th><th class="r">Paid</th><th class="r">Balance</th></tr></thead><tbody>${ev.slice().reverse().map(e=>`<tr><td>${dl(e.d)}</td><td>${e.bill?`<a href="#inv/${e.bill}">${esc(e.txt)}</a>`:esc(e.txt)}${e.pay?` <button class="btn sm red" data-dp="${e.pay}" type="button" style="min-height:28px;padding:0 8px">✕</button>`:''}</td><td class="r">${e.dr?r2(e.dr):''}</td><td class="r">${e.cr?r2(e.cr):''}</td><td class="r">${r2(e.bal)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No invoices or payments yet.</p>'}</section>
    <section class="card stack"><h2>Receive money</h2>
     <div class="chips" role="group" aria-label="Type of money received"><button type="button" class="chip on" data-rt="pay">Payment of due</button><button type="button" class="chip" data-rt="dep">Deposit (advance)</button></div>
     <p class="note" id="rtNote" style="margin:0">Reduces what ${esc(c.name)} owes you.</p><div class="grid g2"><label class="f">Amount ₹<input class="in" id="ra" inputmode="decimal" placeholder="${due>0?r2(due):''}"></label><label class="f">Mode<select class="in" id="rm"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank</option></select></label>
     <label class="f">Date${dateBox('rd',today())}</label><label class="f">Note<input class="in" id="rn" placeholder="optional"></label></div>
-    <button class="btn pri" id="rsave">Save</button>
-    <h3>Customer details</h3><div class="grid g2"><label class="f">Name<input class="in" id="cn2" value="${esc(c.name)}"></label><label class="f">Mobile<input class="in" id="cp2" inputmode="tel" value="${esc(c.phone||'')}"></label></div><button class="btn" id="csave">Save details</button></section></div>`;
+    <button class="btn pri" id="rsave">Save</button></section></div>`;bindPartyTools('cust',c);
   $('#billFor').onclick=()=>{st.draft=newDraft();st.draft.cust={name:c.name,phone:c.phone||''}};
   let rt='pay';$$('[data-rt]').forEach(b=>b.onclick=()=>{rt=b.dataset.rt;$$('[data-rt]').forEach(x=>x.classList.toggle('on',x===b));$('#rtNote').textContent=rt==='dep'?'Advance money kept with you. It is taken off '+c.name+'\'s next sale invoice as Prev. dep.':'Reduces what '+c.name+' owes you.';$('#ra').placeholder=rt==='dep'?'':(due>0?r2(due):'')});
   $('#rsave').onclick=async()=>{const a=num($('#ra').value);if(!(a>0)){flash('Type the amount received.',1);return}const note=$('#rn').value.trim();DB.pays.push({id:uid(),cust:id,date:$('#rd').value||today(),amt:a,mode:$('#rm').value,kind:rt,note:rt==='dep'?('Deposit'+(note?' · '+note:'')):note,t:Date.now()});await persist();render();flash(rt==='dep'?'✓ Deposit of '+inr(a)+' saved. It comes off the next sale invoice.':'✓ Payment of '+inr(a)+' saved.')};
-  $('#csave').onclick=async()=>{const n=$('#cn2').value.trim();if(!n)return;c.name=n;c.phone=$('#cp2').value.trim();c.t=Date.now();for(const b of DB.bills)if(b.cust&&b.cust.id===id){b.cust.name=c.name;b.cust.phone=c.phone}await persist();render();flash('✓ Saved.')};
+
   $$('[data-dp]').forEach(b=>twoTap(b,'Delete?',async()=>{gone('pays',b.dataset.dp);await persist();render();flash('Payment removed.')}))}
 
 /* ---------- settings ---------- */
