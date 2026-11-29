@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.11.29.53">
+<meta name="app-version" content="2026.11.29.54">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -347,7 +347,21 @@ const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const canCrypt=!!(window.crypto&&crypto.subtle);
-const stored=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+/* data lives in IndexedDB (large space, like My Shop). The old localStorage copy is kept 30 days as a safety net. */
+const MIG='moneydiary.idb';let STOTXT=null,STOFAIL=false;
+const stored=()=>{try{return JSON.parse(STOTXT??localStorage.getItem(KEY)??'null')}catch(e){return null}};
+function mdIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('moneydiary-data',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})}
+async function mdIdbDo(mode,fn){const db=await mdIdb();try{return await new Promise((res,rej)=>{const tx=db.transaction('kv',mode);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||new Error('aborted'))})}finally{db.close()}}
+const savedAt=t=>{try{return JSON.parse(t).at||0}catch(e){return-1}};
+async function storeLoad(){let a=null,failed=false;try{a=await mdIdbDo('readonly',x=>x.get('main'))}catch(e){failed=true}let b=null;try{b=localStorage.getItem(KEY)}catch(e){}
+  if(failed&&!b&&localStorage.getItem(MIG))STOFAIL=true;if(a&&b)return savedAt(a)>=savedAt(b)?a:b;return a||b||null}
+async function storeSave(txt){let ok=false;
+  try{await mdIdbDo('readwrite',x=>x.put(txt,'main'));ok=(await mdIdbDo('readonly',x=>x.get('main')))===txt}catch(e){ok=false}
+  let mig=0;try{mig=+localStorage.getItem(MIG)||0}catch(e){}
+  if(ok){STOTXT=txt;if(!mig){try{localStorage.setItem(MIG,String(Date.now()))}catch(e){}mig=Date.now()}
+    if(Date.now()-mig>30*864e5){try{localStorage.removeItem(KEY)}catch(e){}}else{try{localStorage.setItem(KEY,txt)}catch(e){try{localStorage.removeItem(KEY)}catch(e2){}}}
+    return true}
+  try{localStorage.setItem(KEY,txt);STOTXT=txt;return true}catch(e){return false}}
 async function deriveKey(pin,salt){
   const base=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -356,20 +370,19 @@ async function persist(noSync){
   if(!KEYOBJ||DB.demo)return;
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEYOBJ,enc.encode(JSON.stringify(DB))));
-  try{localStorage.setItem(KEY,JSON.stringify({v:2,salt:b64(SALT),iv:b64(iv),ct:b64(ct)}))}catch(e){flash('Could not save: this browser’s storage is full.',true)}
+  if(!await storeSave(JSON.stringify({v:2,salt:b64(SALT),iv:b64(iv),ct:b64(ct),at:Date.now()})))flash('Could not save: this browser’s storage is full.',true);
   if(!noSync){syncSoon();backupSoon()}
 }
 async function setPin(pin,noSync){SALT=crypto.getRandomValues(new Uint8Array(16));KEYOBJ=await deriveKey(pin,SALT);PINMEM=pin;noSave=false;await persist(noSync)}
 async function unlock(pin){
   const o=stored();const salt=ub64(o.salt);const k=await deriveKey(pin,salt);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},k,ub64(o.ct));
-  DB=Object.assign(blank(),JSON.parse(dec.decode(pt)));KEYOBJ=k;SALT=salt;PINMEM=pin;locked=false;setTimeout(refreshLink,150);setTimeout(syncNow,300);setTimeout(()=>runBackup(),9000);setTimeout(()=>{try{autoOff()}catch(e){}},2500);
+  DB=Object.assign(blank(),JSON.parse(dec.decode(pt)));KEYOBJ=k;SALT=salt;PINMEM=pin;locked=false;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}try{if(!localStorage.getItem(MIG))setTimeout(()=>persist(true),400)}catch(e){}setTimeout(refreshLink,150);setTimeout(syncNow,300);setTimeout(()=>runBackup(),9000);setTimeout(()=>{try{autoOff()}catch(e){}},2500);
 }
 function lockNow(){if(!KEYOBJ)return;KEYOBJ=null;PINMEM=null;DB=blank();lastSheets=[];locked=true;render()}
-function eraseAll(){PINMEM=null;try{localStorage.removeItem(KEY);localStorage.removeItem(OLD)}catch(e){}KEYOBJ=null;SALT=null;DB=blank();lastSheets=[];locked=false;noSave=false;$('#status').innerHTML='';render()}
+function eraseAll(){PINMEM=null;STOTXT=null;try{localStorage.removeItem(KEY);localStorage.removeItem(OLD);localStorage.removeItem(MIG)}catch(e){}mdIdbDo('readwrite',x=>x.delete('main')).catch(()=>{});KEYOBJ=null;SALT=null;DB=blank();lastSheets=[];locked=false;noSave=false;$('#status').innerHTML='';render()}
 /* data from the earlier version was saved unencrypted: load it once, then remove it */
 try{const s=localStorage.getItem(OLD);if(s){DB=Object.assign(blank(),JSON.parse(s));localStorage.removeItem(OLD)}}catch(e){}
-if(stored())locked=true;
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(KEYOBJ&&Date.now()-hiddenAt>5*60e3)lockNow()});
 const flash=(t,bad)=>{$('#status').innerHTML='<div class="msg'+(bad?' dnc':'')+'">'+esc(t)+'</div>';addClose()};
@@ -1595,23 +1608,21 @@ function impSummary(){const r=DB.report.filter(x=>x.type!=='skip');if(!r.length)
 const fmtB=b=>b>=1073741824?(b/1073741824).toFixed(1)+' GB':b>=1048576?(b/1048576).toFixed(b>=104857600?0:1)+' MB':b>=1024?Math.round(b/1024)+' KB':Math.round(b)+' bytes';
 const stoBar=(u,t)=>{const p=Math.min(100,t?u/t*100:0);return`<div style="height:10px;border-radius:6px;background:var(--line,rgba(127,127,127,.25));overflow:hidden;margin:6px 0 2px" role="img" aria-label="${p.toFixed(1)}% used"><div style="height:100%;width:${Math.max(p,p?1.5:0)}%;background:${p>85?'var(--red,#c62839)':p>60?'#f2a600':'var(--acc,#0f766e)'};border-radius:6px"></div></div>`};
 function stoCard(){return`<section class="card" id="stoCard"><h2 style="margin-top:0">Storage on this device</h2><div id="stoBody"><p class="note" style="margin:0">Checking…</p></div></section>`}
-async function stoInfo(){let ls=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);ls+=(k.length+(localStorage.getItem(k)||'').length)*2}}catch(e){}
+async function stoInfo(){const rd=(name)=>new Promise(res=>{try{const r=indexedDB.open(name,1);r.onerror=()=>res(0);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>{const d=r.result;try{const g=d.transaction('kv').objectStore('kv').get('main');g.onsuccess=()=>{d.close();res(((g.result||'').length)*2)};g.onerror=()=>{d.close();res(0)}}catch(e){d.close();res(0)}}}catch(e){res(0)}});
   const lsOf=k=>{try{return((localStorage.getItem(k)||'').length)*2}catch(e){return 0}};
-  let shop=0;try{shop=await new Promise(res=>{const r=indexedDB.open('myshop-data',1);r.onerror=()=>res(0);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv')){d.close();res(0);return}const g=d.transaction('kv').objectStore('kv').get('main');g.onsuccess=()=>{d.close();res(((g.result||'').length)*2)};g.onerror=()=>{d.close();res(0)}}})}catch(e){}
+  const md=Math.max(await rd('moneydiary-data'),lsOf('moneydiary.enc.v2')),shop=await rd('myshop-data');
   let est=null,per=null;try{if(navigator.storage&&navigator.storage.estimate)est=await navigator.storage.estimate()}catch(e){}try{if(navigator.storage&&navigator.storage.persisted)per=await navigator.storage.persisted()}catch(e){}
-  return{ls,lsLimit:5*1048576,md:lsOf('moneydiary.enc.v2')+lsOf('moneydiary.v1'),shop,est,per}}
-async function fillSto(months){const el=document.getElementById('stoBody');if(!el)return;const I=await stoInfo();const E=I.est;
-  const yrs=(size,room)=>months&&size>0?Math.floor(room/(size/months)/12):null;const yy=n=>n==null?'':n>=100?' · room for 100+ more years at your current rate':n<1?' · less than a year left at your current rate':` · room for about ${n} more year${n===1?'':'s'} at your current rate`;
-  const lsFree=Math.max(0,I.lsLimit-I.ls);
-  el.innerHTML=`<table class="t" style="width:100%"><tbody>
-    <tr><td>Money Diary data</td><td class="r"><b>${fmtB(I.md)}</b></td></tr><tr><td>My Shop data</td><td class="r"><b>${fmtB(I.shop)}</b></td></tr></tbody></table>
-   <p style="margin:12px 0 0"><b>Money Diary space</b> <span class="note">(about 5 MB, also holds small settings of both apps)</span></p>${stoBar(I.ls,I.lsLimit)}
-   <p class="note" style="margin:0">Used ${fmtB(I.ls)} · <b style="color:var(--ink,inherit)">free ${fmtB(lsFree)}</b>${true?yy(yrs(I.md,lsFree)):''}</p>
-   ${E&&E.quota?`<p style="margin:12px 0 0"><b>My Shop space</b> <span class="note">(given to these apps by your browser)</span></p>${stoBar(E.usage||0,E.quota)}
-   <p class="note" style="margin:0">Used ${fmtB(E.usage||0)} · <b style="color:var(--ink,inherit)">free ${fmtB(Math.max(0,E.quota-(E.usage||0)))}</b>${false?yy(yrs(I.shop,Math.max(0,E.quota-(E.usage||0)))):''}</p>
-   <p class="note" style="margin:4px 0 0">This includes the saved app files used to open the apps without internet.</p>`:''}
+  return{md,shop,est,per}}
+async function fillSto(months){const el=document.getElementById('stoBody');if(!el)return;const I=await stoInfo();const E=I.est;const mine=I.md;
+  const free=E&&E.quota?Math.max(0,E.quota-(E.usage||0)):0;const yrs=months&&mine>0&&free?Math.floor(free/(mine/months)/12):null;
+  el.innerHTML=`<table class="t" style="width:100%"><tbody><tr><td>Money Diary data</td><td class="r"><b>${fmtB(I.md)}</b></td></tr><tr><td>My Shop data</td><td class="r"><b>${fmtB(I.shop)}</b></td></tr></tbody></table>
+   ${E&&E.quota?`<p style="margin:12px 0 0"><b>Space for both apps</b> <span class="note">(given by your browser)</span></p>${stoBar(E.usage||0,E.quota)}
+   <p class="note" style="margin:0">Used ${fmtB(E.usage||0)} · <b style="color:var(--ink,inherit)">free ${fmtB(free)}</b></p>
+   ${yrs!=null?`<p class="note" style="margin:4px 0 0">${'Money Diary'}: ${yrs>=100?'room for 100+ more years':yrs<1?'less than a year of room left':`room for about ${yrs} more year${yrs===1?'':'s'}`} at your current rate.</p>`:''}
+   <p class="note" style="margin:4px 0 0">“Used” also includes the saved app files that let the apps open without internet.</p>`:'<p class="note">This browser does not report free space.</p>'}
    <p style="margin:12px 0 0">${I.per===true?'<span style="color:var(--acc,#0f766e);font-weight:700">✓ Protected</span> <span class="note">The browser will not clear this data on its own when the phone is low on space.</span>':I.per===false?'<b>Not protected yet.</b> <span class="note">If the phone runs very low on space, the browser could clear it.</span> <button type="button" class="btn sm" id="stoPer" style="margin-top:6px">Protect my data</button>':''}</p>`;
-  const b=document.getElementById('stoPer');if(b)b.onclick=async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch(e){}fillSto(months);if(!ok)alertish()}}
+  const b=document.getElementById('stoPer');if(b)b.onclick=async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch(e){}await fillSto(months);if(!ok)alertish()}}
 function alertish(){const b=document.getElementById('stoBody');if(b)b.insertAdjacentHTML('beforeend','<p class="note" style="margin:6px 0 0">The browser said no for now. Installing the app on your home screen and using it often usually turns this on by itself. Your sync and backups keep a copy either way.</p>')}
 function viewCheck(){
   const can=lastSheets.length>0;const reps=DB.report;
@@ -1749,7 +1760,9 @@ setTimeout(checkUpdate,4000);setInterval(()=>{if(!document.hidden)checkUpdate()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(checkUpdate,1500)});
 addEventListener('online',()=>checkUpdate());
 
-render();
+storeLoad().then(t=>{STOTXT=t;if(stored())locked=true;
+  if(STOFAIL){$('#view').innerHTML='<section class="card" style="max-width:460px;margin:24px auto"><h2>Could not open your saved data</h2><p>Your data is safe, but this browser did not let the app open it just now. Close the app fully and open it again. If you see this again, restart the phone.</p></section>';return}
+  render()}).catch(()=>{if(stored())locked=true;render()});
 let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('#installBtn').hidden=false});
 $('#installBtn').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('#installBtn').hidden=true};
