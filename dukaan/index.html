@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.29.56">
+<meta name="app-version" content="2026.11.29.57">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -837,37 +837,40 @@ function invDate(v){if(v==null||v==='')return'';const ok=(y,m,d)=>{y=+y;if(y<100
   if(typeof v==='number'){if(v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return ok(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}return''}
   const s=String(v).trim().toLowerCase();let m;
   if((m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)))return ok(m[1],m[2],m[3]);
-  if((m=s.match(/^(\d{1,2})[-\/.\s](\d{1,2})[-\/.\s](\d{2,4})\b/)))return ok(m[3],m[2],m[1]);
+  if((m=s.match(/^(\d{1,2})[-\/.\s](\d{1,2})[-\/.\s](\d{2,4})\b/)))return ok(m[3],m[2],m[1])||ok(m[3],m[1],m[2]);
   if((m=s.match(/^(\d{1,2})(?:st|nd|rd|th)?[-\/.\s]*([a-z]{3})[a-z]*[-\/.,\s]*(\d{2,4})\b/)))return MON3.includes(m[2])?ok(m[3],MON3.indexOf(m[2])+1,m[1]):'';
   if(/^\d{5}(\.\d+)?$/.test(s))return invDate(+s);return''}
 function invMode(v,due,pay){const s=String(v??'').trim().toLowerCase();
   if(/cash/.test(s))return'Cash';if(/upi|g\s*pay|google|phone\s*pe|paytm|bhim|online|qr/.test(s))return'UPI';if(/card|debit|credit\s*card|pos/.test(s))return'Card';if(/bank|neft|imps|rtgs|transfer|cheque|check/.test(s))return'Bank';
   if(/due|credit|udh?aa?r|baki|pending/.test(s))return'Due';return due>=pay-0.5&&pay>0?'Due':'Cash'}
-function invImpRows(){const I=st.bimp,g=(r,k)=>I.map[k]==null?null:r[I.map[k]];const out=[],bad=[];
+function invImpRows(){const I=st.bimp,g=(r,k)=>I.map[k]==null?null:r[I.map[k]];const out=[],bad=[];let prevName='',blank=0;
   for(const[idx,r]of I.rows.entries()){if(idx<=I.hr||!r)continue;const date=invDate(g(r,'date'));const name=String(g(r,'cust')??'').trim().replace(/\s+/g,' ').toUpperCase();
     if(/^(grand\s*)?total\b/i.test(name)||/^(grand\s*)?total\b/i.test(String(g(r,'date')??'').trim()))continue;
     const has=k=>I.map[k]!=null&&String(g(r,k)??'').trim()!=='';let bill=num(g(r,'bill')),pay=has('pay')?num(g(r,'pay')):bill;if(!has('bill'))bill=pay;
     let due=has('due')?num(g(r,'due')):has('paid')?pay-num(g(r,'paid')):0;
-    if(!date||!(pay>0||bill>0)){if(r.some(c=>String(c??'').trim()))bad.push(idx+1);continue}
+    if(!date||!(pay>0||bill>0)){if(r.some(c=>String(c??'').trim()))bad.push({row:idx+1,why:!date?(String(g(r,'date')??'').trim()?'date not understood: “'+String(g(r,'date')).trim()+'”':'no date'):'no amount',name});continue}
+    let nm=name;if(!nm||/^WALK/.test(nm)){if(!nm&&prevName){blank++;if(I.blank==='above')nm=prevName}}else prevName=nm;
     if(!(pay>0))pay=bill;if(bill<pay)bill=pay;due=Math.max(0,Math.min(r2(due),pay));const mode=invMode(g(r,'mode'),due,pay);
-    out.push({row:idx+1,date,name:name==='WALK-IN'||/^WALK/.test(name)?'':name,bill:r2(bill),pay:r2(pay),due,paid:r2(pay-due),mode:due>=pay-0.005?'Due':mode})}
+    out.push({row:idx+1,date,name:/^WALK/.test(nm)?'':nm,bill:r2(bill),pay:r2(pay),due,paid:r2(pay-due),mode:due>=pay-0.005?'Due':mode})}
   const seen=new Set(DB.bills.map(b=>b.date+'|'+(b.cust?.name||'').toLowerCase()+'|'+r2(b.total)));for(const x of out)x.dup=seen.has(x.date+'|'+x.name.toLowerCase()+'|'+x.pay);
-  return{L:out,bad}}
-async function invImpFile(f){try{let rows;
+  return{L:out,bad,blank}}
+async function invImpFile(f){try{let rows,sheets=null,sheet='';
     if(/\.csv$|\.txt$/i.test(f.name))rows=readCsvRows(await f.text());
-    else if(/\.xlsx$/i.test(f.name)){const sh=await readXlsx(await f.arrayBuffer());const best=sh.sort((a,b)=>b.rows.length-a.rows.length)[0];rows=best?best.rows:[]}
+    else if(/\.xlsx$/i.test(f.name)){sheets=(await readXlsx(await f.arrayBuffer())).map(x=>({name:x.name,rows:x.rows.filter(r=>r&&r.some(c=>String(c??'').trim()!==''))})).filter(x=>x.rows.length);const best=[...sheets].sort((a,b)=>b.rows.length-a.rows.length)[0];rows=best?best.rows:[];sheet=best?best.name:''}
     else if(/\.xls$/i.test(f.name)){flash('This is an old Excel file (.xls). Open it in Excel and “Save as” .xlsx or CSV, then import that.',1);return}
     else{flash('Please choose an Excel (.xlsx) or CSV file.',1);return}
     rows=rows.filter(r=>r&&r.some(c=>String(c??'').trim()!==''));if(!rows.length){flash('The file is empty.',1);return}
-    const{hr,map}=invImpGuess(rows);st.bimp={file:f.name,rows,hr,map,dup:'skip'};location.hash='#bills/import';if(route().a==='import')render()}
+    const{hr,map}=invImpGuess(rows);st.bimp={file:f.name,rows,hr,map,dup:'skip',sheets,sheet};location.hash='#bills/import';if(route().a==='import')render()}
   catch(e){flash('Could not read this file: '+esc(e.message||'unknown error'),1)}}
 function viewInvImport(){const I=st.bimp;if(!I){location.hash='#bills';return}const hdr=I.hr>=0?I.rows[I.hr]:[];const W=Math.max(...I.rows.slice(0,20).map(r=>r.length));
-  const{L,bad}=invImpRows();const nd=L.filter(x=>x.dup).length;const use=L.filter(x=>I.dup==='add'||!x.dup);
+  const{L,bad,blank}=invImpRows();const nd=L.filter(x=>x.dup).length;const use=L.filter(x=>I.dup==='add'||!x.dup);
   const T=use.reduce((a,x)=>({b:a.b+x.bill,p:a.p+x.pay,d:a.d+x.due}),{b:0,p:0,d:0});const lf=DB.shop.linkFrom||'';const md=lf?use.filter(x=>x.date.slice(0,7)>=lf):[];const early=use.map(x=>x.date.slice(0,7)).filter(m=>lf&&m<lf).sort()[0]||'';
   const newC=new Set(use.filter(x=>x.name&&!DB.custs.some(c=>c.name.toLowerCase()===x.name.toLowerCase())).map(x=>x.name.toLowerCase())).size;
   const opt=k=>`<option value="">— not in file —</option>`+Array.from({length:W},(_,i)=>`<option value="${i}" ${String(I.map[k])===String(i)?'selected':''}>Column ${i+1}${hdr[i]!=null&&String(hdr[i]).trim()?': '+esc(String(hdr[i]).trim()):''}</option>`).join('');
   $('#view').innerHTML=`<div class="row"><a class="btn sm" href="#bills">← Sale invoices</a></div>
-   <section class="card stack"><h2>Import sale invoices</h2><p class="note" style="margin:0">File: <b>${esc(I.file)}</b> · ${L.length} invoice${L.length===1?'':'s'} found${bad.length?` · ${bad.length} row${bad.length===1?'':'s'} skipped (no date or amount: row ${bad.slice(0,8).join(', ')}${bad.length>8?'…':''})`:''}</p>
+   <section class="card stack"><h2>Import sale invoices</h2><p class="note" style="margin:0">File: <b>${esc(I.file)}</b> · ${L.length} invoice${L.length===1?'':'s'} found</p>${I.sheets&&I.sheets.length>1?`<label class="f">Sheet in this file<select class="in" id="bSheet">${I.sheets.map(x=>`<option ${x.name===I.sheet?'selected':''}>${esc(x.name)}</option>`).join('')}</select><small class="note">Your file has ${I.sheets.length} sheets. Import each one by choosing it here.</small></label>`:''}
+    ${blank?`<label class="f">${blank} row${blank===1?' has':'s have'} no client name, right under a row that has one. Treat ${blank===1?'it':'them'} as<select class="in" id="bBlank"><option value="walk" ${I.blank!=='above'?'selected':''}>Walk-in customer</option><option value="above" ${I.blank==='above'?'selected':''}>Same client as the row above</option></select></label>`:''}
+    ${bad.length?`<div class="msg err" style="margin:0"><b>${bad.length} row${bad.length===1?' was':'s were'} skipped:</b><br>${bad.slice(0,15).map(x=>`Row ${x.row}${x.name?' · '+esc(x.name):''}: ${esc(x.why)}`).join('<br>')}${bad.length>15?'<br>…':''}<br><small>Fix these in Excel and import again. Rows already saved are skipped automatically.</small></div>`:''}
     <div class="grid g2">${['date','cust','bill','pay','due','mode','paid'].map(k=>IMPB.find(x=>x[0]===k)).map(([k,t])=>`<label class="f">${t}<select class="in" data-bmap="${k}">${opt(k)}</select></label>`).join('')}</div>
     ${nd?`<label class="f">${nd} invoice${nd===1?' looks':'s look'} already saved (same date, customer and amount)<select class="in" id="bDup"><option value="skip" ${I.dup==='skip'?'selected':''}>Skip them (recommended)</option><option value="add" ${I.dup==='add'?'selected':''}>Import them again anyway</option></select></label>`:''}
     <div class="grid g2" style="gap:8px"><div class="kpi"><span>Bill amount</span><b>${inr(T.b)}</b></div><div class="kpi"><span>Payable (sales)</span><b>${inr(T.p)}</b></div><div class="kpi"><span>Received</span><b>${inr(T.p-T.d)}</b></div><div class="kpi"><span>Due</span><b class="red">${inr(T.d)}</b></div></div>
@@ -882,7 +885,7 @@ function viewInvImport(){const I=st.bimp;if(!I){location.hash='#bills';return}co
     ${early?`<label class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" id="bLink" ${I.link!==false?'checked':''} style="width:22px;height:22px;flex:none;margin-top:2px"><span>Send these months’ nett to Money Diary too (from <b>${ymL(early)}</b>)<br><small class="note">Keep this on if you removed the Business amounts you typed by hand for these months. Turn it off if you still have them typed, or they will be counted twice.</small></span></label>`:''}
     <button class="btn pri" id="bImpGo" style="min-height:50px" ${use.length?'':'disabled'}>Import ${use.length} sale invoice${use.length===1?'':'s'}</button></section>`;
   $$('[data-bmap]').forEach(x=>x.onchange=()=>{I.map[x.dataset.bmap]=x.value===''?null:+x.value;viewInvImport()});
-  if($('#bDup'))$('#bDup').onchange=e=>{I.dup=e.target.value;viewInvImport()};if($('#bLink'))$('#bLink').onchange=e=>{I.link=e.target.checked};
+  if($('#bDup'))$('#bDup').onchange=e=>{I.dup=e.target.value;viewInvImport()};if($('#bBlank'))$('#bBlank').onchange=e=>{I.blank=e.target.value;viewInvImport()};if($('#bSheet'))$('#bSheet').onchange=e=>{const x=I.sheets.find(y=>y.name===e.target.value);if(!x)return;const g=invImpGuess(x.rows);Object.assign(I,{sheet:x.name,rows:x.rows,hr:g.hr,map:g.map});viewInvImport()};if($('#bLink'))$('#bLink').onchange=e=>{I.link=e.target.checked};
   $('#bImpGo').onclick=async()=>{const imp=uid(),now=Date.now();let k=0;const madeC=new Set();
     for(const x of [...use].sort((a,b)=>a.date.localeCompare(b.date)||a.row-b.row)){let cust=null;
       if(x.name){cust=DB.custs.find(c=>c.name.toLowerCase()===x.name.toLowerCase());if(!cust){cust={id:uid(),name:x.name,phone:'',addr:'',imp,t:now};DB.custs.push(cust);madeC.add(cust.id)}}
@@ -1011,7 +1014,10 @@ async function readXlsx(buf){
       }
       rows[ri]=row;
     }
-    out.push({name:sh.getAttribute('name'),rows:Array.from(rows,r=>r||[])});
+    const R=Array.from(rows,r=>r||[]);const cr=a=>{const m=/^([A-Z]+)(\d+)$/.exec(a||'');if(!m)return null;let c=0;for(const ch of m[1])c=c*26+ch.charCodeAt(0)-64;return[+m[2]-1,c-1]};
+    for(const mc of P(x).getElementsByTagName('mergeCell')){const[a,b]=(mc.getAttribute('ref')||'').split(':');const A=cr(a),B=cr(b);if(!A||!B)continue;const v=(R[A[0]]||[])[A[1]];if(v==null||v==='')continue;
+      for(let r=A[0];r<=B[0];r++){R[r]=R[r]||[];for(let c=A[1];c<=B[1];c++)if(R[r][c]==null||R[r][c]==='')R[r][c]=v}}
+    out.push({name:sh.getAttribute('name'),rows:R});
   }
   return out;
 }
