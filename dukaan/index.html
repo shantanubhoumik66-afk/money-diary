@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.69">
+<meta name="app-version" content="2026.11.30.70">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1259,12 +1259,17 @@ function viewBuyers(){st.bw1=st.bw1||'';st.bw2=st.bw2||'';
     $$('[data-bwm]').forEach(b=>b.onclick=()=>{st.bwM=b.dataset.bwm;d2()})};
   $('#bw1').oninput=e=>{st.bw1=e.target.value;d1()};$('#bw2').oninput=e=>{st.bw2=e.target.value;d2()};d1();d2()}
 /* ---------- discount statement for a customer: MRP value, sales value, discount, % ---------- */
+/* years, months, days between two yyyy-mm-dd dates */
+function ymdSpan(a,b){if(!a||!b||b<a)return'';const[y1,m1,d1]=a.split('-').map(Number),[y2,m2,d2]=b.split('-').map(Number);
+  const add=k=>{const y=y1+Math.floor((m1-1+k)/12),m=(m1-1+k)%12;return new Date(y,m,Math.min(d1,new Date(y,m+1,0).getDate()))};const end=new Date(y2,m2-1,d2);
+  let k=(y2-y1)*12+(m2-m1);while(k>0&&add(k)>end)k--;const d=Math.round((end-add(k))/864e5);const y=Math.floor(k/12),m=k%12;
+  const p=(n,w)=>n+' '+w+(n===1?'':'s');const r=[];if(y)r.push(p(y,'year'));if(m)r.push(p(m,'month'));if(d||!r.length)r.push(p(d,'day'));return r.join(' ')}
 function discStmt(c){const B=DB.bills.filter(b=>b.cust&&b.cust.id===c.id).sort((a,b)=>a.date.localeCompare(b.date));const t=today();
   const sales=r2(B.reduce((s,b)=>s+b.total,0)),disc=r2(B.reduce((s,b)=>s+discEff(b),0)),mrp=r2(sales+disc),pct=mrp>0?r2(disc/mrp*100):0;return{B,from:B.length?B[0].date:'',to:t,sales,disc,mrp,pct}}
 function discHTML(c,thermal){const S=DB.shop,P=PS(),D=discStmt(c);const two=v=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   return`<div class="inv ${thermal?'th':''}"><div style="text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:8px"><h1 style="display:inline-flex;align-items:center;gap:6px;margin:0">${rodOn()?rodInline():''}${esc(S.name||'My Shop')}${rodOn()?rodInline():''}</h1>${P.addr&&S.addr?`<div>${esc(S.addr)}</div>`:''}</div>
    <div class="ds-t">DISCOUNT STATEMENT</div>
-   <div class="ds-k"><span>Customer</span><b>${esc(c.name)}</b><span>Period</span><b>${D.from?dl(D.from):'—'} to ${dl(D.to)}</b><span>Total purchases</span><b>${D.B.length} time${D.B.length===1?'':'s'}</b><span>Date</span><b>${dl(D.to)}</b></div>
+   <div class="ds-k"><span>Customer</span><b>${esc(c.name)}</b><span>Period</span><b>${D.from?dl(D.from):'—'} to ${dl(D.to)}</b><span>Customer since</span><b>${D.from?ymdSpan(D.from,D.to):'—'}</b><span>Total purchases</span><b>${D.B.length} time${D.B.length===1?'':'s'}</b><span>Date</span><b>${dl(D.to)}</b></div>
    <table class="ds"><tbody><tr><td>Total MRP value</td><td class="r">₹ ${two(D.mrp)}</td></tr><tr><td>Sales value (you paid)</td><td class="r">₹ ${two(D.sales)}</td></tr>
     <tr class="g"><td>Total discount given (${D.pct}%)</td><td class="r">₹ ${two(D.disc)}</td></tr></tbody></table>
    <div class="ft">${esc(S.footer||'Thank you! Please visit again.')}</div></div>`}
@@ -1276,7 +1281,7 @@ async function escposDisc(c){const hdr=rodOn()?await headerRaster(S0name(),prnCf
   E(27,64);E(27,116,0);E(27,97,1);if(hdr){E(...hdr);NL()}else{E(27,69,1);E(29,33,0x11);center(S.name||'My Shop');E(29,33,0);E(27,69,0)}
   if(P.addr&&S.addr)center(S.addr);
   E(27,74,30);E(27,69,1);center('DISCOUNT STATEMENT');E(27,69,0);E(27,97,0);NL();
-  lr('Customer:',c.name);lr('From:',D.from?dl(D.from):'-');lr('To:',dl(D.to));lr('Total purchases:',D.B.length+' time'+(D.B.length===1?'':'s'));
+  lr('Customer:',c.name);lr('From:',D.from?dl(D.from):'-');lr('To:',dl(D.to));lr('Customer since:',D.from?ymdSpan(D.from,D.to):'-');lr('Total purchases:',D.B.length+' time'+(D.B.length===1?'':'s'));
   line();lr('Total MRP value',rs(D.mrp));lr('Sales value (paid)',rs(D.sales));line();
   E(27,69,1);lr('Discount ('+D.pct+'%)',rs(D.disc));E(27,69,0);line();
   E(27,97,1);center(S.footer||'Thank you! Please visit again.');E(27,97,0);
