@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.11.30.81">
+<meta name="app-version" content="2026.11.30.82">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -253,6 +253,10 @@ tr.wdrow td.amt.am,tr.wdrow td.amt.am b{color:var(--nmo)!important;text-shadow:0
 .neo-g{color:var(--ngr)!important;text-shadow:0 0 10px color-mix(in srgb,var(--ngr) 45%,transparent)}.neo-r{color:var(--nrd)!important;text-shadow:0 0 10px color-mix(in srgb,var(--nrd) 45%,transparent)}
 tr.wdrow td.amt,tr.wdrow td.amt b{color:var(--ngr)!important;font-weight:800;text-shadow:0 0 8px color-mix(in srgb,var(--ngr) 45%,transparent)}
 tr.offrow td,tr.offrow td.offtx b{color:var(--nrd)!important;text-shadow:0 0 8px color-mix(in srgb,var(--nrd) 40%,transparent)}
+:root{--k1:#5dff9b;--k2:#ff6b8f;--k3:#c6ff4d;--k4:#c39bff;--k5:#ffd84d;--k6:#ffa94d;--k7:#5cf2ff;--k8:#ff7ae0}
+[data-look=fintech],[data-look=bento],[data-look=sunset]{--k1:#00a844;--k2:#e8174a;--k3:#5c9e00;--k4:#7c3aed;--k5:#c98a00;--k6:#e06a00;--k7:#0096c7;--k8:#c2189a}
+.ckpis .kpi.nk span,.ckpis .kpi.nk b,.ckpis .kpi.nk small{color:var(--k)!important}.ckpis .kpi.nk b{text-shadow:0 0 10px color-mix(in srgb,var(--k) 45%,transparent)}.ckpis .kpi.nk span{font-weight:700}
+[data-look=fintech] .ckpis .kpi.nk b,[data-look=bento] .ckpis .kpi.nk b,[data-look=sunset] .ckpis .kpi.nk b{text-shadow:none}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="shell">
@@ -1165,14 +1169,16 @@ function viewIncome(){
   const bestM=mW.reduce((a,r)=>!a||r.m+r.e+(r.u||0)>a.m+a.e+(a.u||0)?r:a,null),bestW=wW.reduce((a,w)=>!a||w.m+w.e+(w.u||0)>a.m+a.e+(a.u||0)?w:a,null);
   const yl=st.year==='all'?'all years':st.year;
   let h=`<div class="bar" style="padding:0;gap:10px"><label class="note" style="display:flex;gap:8px;align-items:center;font-weight:700">Month <select id="mon" style="font-weight:800">${CM.months.map(m=>`<option value="${m}" ${m===CM.ym?'selected':''}>${ymLabel(m)}</option>`).join('')}</select></label></div>
-  <div class="kpis">
-   <div class="kpi"><span>Total credit · ${esc(ymLabel(CM.ym))}</span><b>${inr(CM.credit)}</b></div>
-   <div class="kpi"><span>Total expenses</span><b style="color:var(--x)">${inr(CM.xs)}</b></div>
-   <div class="kpi"><span>Expenses paid by</span><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px"><div><small>Cash</small><b style="display:block;font-size:20px">${inr(CM.cash)}</b></div><div><small>GPay / online</small><b style="display:block;font-size:20px">${inr(CM.gpay)}</b></div></div></div>
-   <div class="kpi"><span>Average per credit day</span><b>${inr(CM.days?CM.credit/CM.days:0)}</b><small>${inr(CM.credit)} ÷ ${CM.days} day${CM.days===1?'':'s'}</small></div>
-   <div class="kpi"><span>Average expenses per expense day</span><b style="color:var(--x)">${inr(CM.xdays?CM.xs/CM.xdays:0)}</b><small>${inr(CM.xs)} ÷ ${CM.xdays} day${CM.xdays===1?'':'s'}</small></div>
-   <div class="kpi"><span>Business amount</span><b style="color:var(--b)">${inr(CM.biz)}</b></div>
-   <div class="kpi"><span>Credit days / Off days</span><div style="display:flex;gap:14px;margin-top:4px"><div><small>Credit days</small><b class="neo-g" style="display:block;font-size:22px">${CM.days}</b></div><div><small>Off days</small><b class="neo-r" style="display:block;font-size:22px">${CM.off}</b></div></div></div></div>
+  <div class="kpis ckpis">
+   <div class="kpi nk" style="--k:var(--k1)"><span>Total credit · ${esc(ymLabel(CM.ym))}</span><b>${inr(CM.credit)}</b></div>
+   <div class="kpi nk" style="--k:var(--k2)"><span>Total expenses</span><b>${inr(CM.xs)}</b></div>
+   <div class="kpi nk" style="--k:var(--k3)"><span>Saved after expenses</span><b>${inr(CM.credit-CM.xs)}</b><small>${inr(CM.credit)} − ${inr(CM.xs)}</small></div>
+   <div class="kpi nk" style="--k:var(--k4)"><span>Business amount</span><b>${inr(CM.biz)}</b></div>
+   <div class="kpi nk" style="--k:var(--k5);border-width:2px;border-color:var(--k5)"><span>Nett credit</span><b>${inr(CM.credit-CM.xs+CM.biz)}</b><small>saved after expenses + business</small></div>
+   <div class="kpi nk" style="--k:var(--k6)"><span>Expenses paid by</span><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px"><div><small>Cash</small><b style="display:block;font-size:20px">${inr(CM.cash)}</b></div><div><small>GPay / online</small><b style="display:block;font-size:20px">${inr(CM.gpay)}</b></div></div></div>
+   <div class="kpi nk" style="--k:var(--k7)"><span>Average per credit day</span><b>${inr(CM.days?CM.credit/CM.days:0)}</b><small>${inr(CM.credit)} ÷ ${CM.days} day${CM.days===1?'':'s'}</small></div>
+   <div class="kpi nk" style="--k:var(--k8)"><span>Average expenses per expense day</span><b>${inr(CM.xdays?CM.xs/CM.xdays:0)}</b><small>${inr(CM.xs)} ÷ ${CM.xdays} day${CM.xdays===1?'':'s'}</small></div>
+   <div class="kpi"><span>Credit days / Off days</span><div style="display:flex;gap:14px;margin-top:4px"><div><small class="neo-g">Credit days</small><b class="neo-g" style="display:block;font-size:22px">${CM.days}</b></div><div><small class="neo-r">Off days</small><b class="neo-r" style="display:block;font-size:22px">${CM.off}</b></div></div></div></div>
   <div class="bar" style="padding:0;gap:10px;margin-top:14px">${segBtns('iv',[['mtotal','Monthly total'],['mavg','Monthly average'],['weekly','Weekly'],['daily','Daily']],st.iv)}</div>`;
   const L=leg([['var(--m)','Morning'],['var(--e)','Evening'],...(inc.some(r=>r.u)?[['var(--u)','Total only (no split)']]:[])]);
   let groups=[],table='',extra='',top='';
