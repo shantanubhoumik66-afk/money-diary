@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.68">
+<meta name="app-version" content="2026.11.30.69">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1264,7 +1264,7 @@ function discStmt(c){const B=DB.bills.filter(b=>b.cust&&b.cust.id===c.id).sort((
 function discHTML(c,thermal){const S=DB.shop,P=PS(),D=discStmt(c);const two=v=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   return`<div class="inv ${thermal?'th':''}"><div style="text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:8px"><h1 style="display:inline-flex;align-items:center;gap:6px;margin:0">${rodOn()?rodInline():''}${esc(S.name||'My Shop')}${rodOn()?rodInline():''}</h1>${P.addr&&S.addr?`<div>${esc(S.addr)}</div>`:''}</div>
    <div class="ds-t">DISCOUNT STATEMENT</div>
-   <div class="ds-k"><span>Customer</span><b>${esc(c.name)}</b><span>Period</span><b>${D.from?dl(D.from):'—'} to ${dl(D.to)}</b><span>Invoices</span><b>${D.B.length}</b><span>Date</span><b>${dl(D.to)}</b></div>
+   <div class="ds-k"><span>Customer</span><b>${esc(c.name)}</b><span>Period</span><b>${D.from?dl(D.from):'—'} to ${dl(D.to)}</b><span>Total purchases</span><b>${D.B.length} time${D.B.length===1?'':'s'}</b><span>Date</span><b>${dl(D.to)}</b></div>
    <table class="ds"><tbody><tr><td>Total MRP value</td><td class="r">₹ ${two(D.mrp)}</td></tr><tr><td>Sales value (you paid)</td><td class="r">₹ ${two(D.sales)}</td></tr>
     <tr class="g"><td>Total discount given (${D.pct}%)</td><td class="r">₹ ${two(D.disc)}</td></tr></tbody></table>
    <div class="ft">${esc(S.footer||'Thank you! Please visit again.')}</div></div>`}
@@ -1276,7 +1276,7 @@ async function escposDisc(c){const hdr=rodOn()?await headerRaster(S0name(),prnCf
   E(27,64);E(27,116,0);E(27,97,1);if(hdr){E(...hdr);NL()}else{E(27,69,1);E(29,33,0x11);center(S.name||'My Shop');E(29,33,0);E(27,69,0)}
   if(P.addr&&S.addr)center(S.addr);
   E(27,74,30);E(27,69,1);center('DISCOUNT STATEMENT');E(27,69,0);E(27,97,0);NL();
-  lr('Customer:',c.name);lr('From:',D.from?dl(D.from):'-');lr('To:',dl(D.to));lr('Invoices:',String(D.B.length));
+  lr('Customer:',c.name);lr('From:',D.from?dl(D.from):'-');lr('To:',dl(D.to));lr('Total purchases:',D.B.length+' time'+(D.B.length===1?'':'s'));
   line();lr('Total MRP value',rs(D.mrp));lr('Sales value (paid)',rs(D.sales));line();
   E(27,69,1);lr('Discount ('+D.pct+'%)',rs(D.disc));E(27,69,0);line();
   E(27,97,1);center(S.footer||'Thank you! Please visit again.');E(27,97,0);
