@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.11.30.76">
+<meta name="app-version" content="2026.11.30.77">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -1138,7 +1138,16 @@ const wkLabel=k=>dm(k)+' – '+dm(addDays(k,6));
 const segBtns=(name,opts,cur)=>`<div class="seg" role="group" aria-label="${name}">${opts.map(([v,l])=>`<button type="button" data-${name}="${v}" class="${cur===v?'on':''}">${l}</button>`).join('')}</div>`;
 const monthEnd=ym=>toISO(+ym.slice(0,4),+ym.slice(5,7)-1,new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate());
 function goMonth(ym){st.iv='daily';st.month=ym;render();scrollTo({top:0,behavior:'smooth'})}
+/* Credit page: one month at a time */
+function creditMonth(){const keep=st.year;st.year='all';const{inc,exp}=data();st.year=keep;
+  const months=[...new Set([...inc.map(r=>r.d.slice(0,7)),...exp.map(x=>x.d.slice(0,7))])].sort().reverse();
+  if(!st.month||st.month==='all'||!months.includes(st.month))st.month=months.find(m=>m<=todayISO().slice(0,7))||months[0]||'';const ym=st.month;
+  if(ym&&st.year!=='all'&&st.year!==ym.slice(0,4))st.year=ym.slice(0,4);
+  const I=inc.filter(r=>r.d.startsWith(ym)),X=exp.filter(x=>x.d.startsWith(ym));const work=I.filter(r=>!r.off);
+  const credit=work.reduce((s,r)=>s+r.m+r.e+(r.u||0),0),xs=X.reduce((s,x)=>s+x.amt,0),cash=X.filter(x=>/^cash$/i.test(fixMode(x.mode))).reduce((s,x)=>s+x.amt,0);
+  return{months,ym,credit,xs,cash,gpay:xs-cash,days:work.length,off:I.filter(r=>r.off).length,biz:ym?bizOf(ym):0}}
 function viewIncome(){
+  const CM=creditMonth();
   const{inc}=data();const work=inc.filter(r=>!r.off);const tot=r=>r.m+r.e+(r.u||0);
   const months=[...new Set(inc.map(r=>r.d.slice(0,7)))].sort();
   if(!st.iv)st.iv='mtotal';
@@ -1149,14 +1158,15 @@ function viewIncome(){
   const sum=work.reduce((s,r)=>s+tot(r),0);const mW=MR.filter(r=>r.days),wW=WK.filter(w=>w.days);
   const bestM=mW.reduce((a,r)=>!a||r.m+r.e+(r.u||0)>a.m+a.e+(a.u||0)?r:a,null),bestW=wW.reduce((a,w)=>!a||w.m+w.e+(w.u||0)>a.m+a.e+(a.u||0)?w:a,null);
   const yl=st.year==='all'?'all years':st.year;
-  let h=`<div class="bar" style="padding:0;gap:10px">${segBtns('iv',[['mtotal','Monthly total'],['mavg','Monthly average'],['weekly','Weekly'],['daily','Daily']],st.iv)}
-  ${st.iv==='daily'?`<label class="note" style="display:flex;gap:8px;align-items:center">Month <select id="mon">${months.map(m=>`<option value="${m}" ${m===st.month?'selected':''}>${ymLabel(m)}</option>`).join('')}</select></label>`:''}</div>
-  <div class="kpis"><div class="kpi"><span>Total Credit, ${esc(yl)}</span><b>${inr(sum)}</b><small>${work.length} working · ${inc.length-work.length} off days</small></div>
-  <div class="kpi"><span>Average per month</span><b>${inr(mW.length?sum/mW.length:0)}</b><small>over ${mW.length} months</small></div>
-  <div class="kpi"><span>Average per week</span><b>${inr(wW.length?sum/wW.length:0)}</b><small>over ${wW.length} weeks</small></div>
-  <div class="kpi"><span>Average per working day</span><b>${inr(work.length?sum/work.length:0)}</b></div>
-  <div class="kpi"><span>Best month</span><b>${bestM?inr(bestM.m+bestM.e+(bestM.u||0)):'—'}</b><small>${bestM?ymLabel(bestM.ym):''}</small></div>
-  <div class="kpi"><span>Best week</span><b>${bestW?inr(bestW.m+bestW.e+(bestW.u||0)):'—'}</b><small>${bestW?wkLabel(bestW.k):''}</small></div></div>`;
+  let h=`<div class="bar" style="padding:0;gap:10px"><label class="note" style="display:flex;gap:8px;align-items:center;font-weight:700">Month <select id="mon" style="font-weight:800">${CM.months.map(m=>`<option value="${m}" ${m===CM.ym?'selected':''}>${ymLabel(m)}</option>`).join('')}</select></label></div>
+  <div class="kpis">
+   <div class="kpi"><span>Total credit · ${esc(ymLabel(CM.ym))}</span><b>${inr(CM.credit)}</b></div>
+   <div class="kpi"><span>Total expenses</span><b style="color:var(--x)">${inr(CM.xs)}</b></div>
+   <div class="kpi"><span>Expenses paid by</span><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px"><div><small>Cash</small><b style="display:block;font-size:20px">${inr(CM.cash)}</b></div><div><small>GPay / online</small><b style="display:block;font-size:20px">${inr(CM.gpay)}</b></div></div></div>
+   <div class="kpi"><span>Average per credit day</span><b>${inr(CM.days?CM.credit/CM.days:0)}</b><small>${inr(CM.credit)} ÷ ${CM.days} day${CM.days===1?'':'s'}</small></div>
+   <div class="kpi"><span>Business amount</span><b style="color:var(--b)">${inr(CM.biz)}</b></div>
+   <div class="kpi"><span>Credit days / Off days</span><div style="display:flex;gap:14px;margin-top:4px"><div><small>Credit days</small><b style="display:block;font-size:20px">${CM.days}</b></div><div><small>Off days</small><b style="display:block;font-size:20px">${CM.off}</b></div></div></div></div>
+  <div class="bar" style="padding:0;gap:10px;margin-top:14px">${segBtns('iv',[['mtotal','Monthly total'],['mavg','Monthly average'],['weekly','Weekly'],['daily','Daily']],st.iv)}</div>`;
   const L=leg([['var(--m)','Morning'],['var(--e)','Evening'],...(inc.some(r=>r.u)?[['var(--u)','Total only (no split)']]:[])]);
   let groups=[],table='',extra='',top='';
   if(st.iv==='mtotal'){
@@ -1710,6 +1720,7 @@ function render(){
   if(!st.year||(st.year!=='all'&&!yrs.includes(st.year)))st.year=yrs[yrs.length-1]||'all';
   $('#year').innerHTML=yrs.map(y=>`<option ${y===st.year?'selected':''}>${y}</option>`).join('')+(yrs.length>1?`<option value="all" ${st.year==='all'?'selected':''}>All years</option>`:'');
   $('#src').textContent=DB.demo?'Showing sample data':'';
+  {const yl=$('#year')&&$('#year').closest('label');if(yl)yl.style.display=route==='income'?'none':'flex'}
   if(route==='check')return viewCheck();
   if(route==='tokens')return viewTokens();
   if(route==='add')viewAdd();
