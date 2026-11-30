@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.11.30.77">
+<meta name="app-version" content="2026.11.30.78">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -1217,7 +1217,12 @@ function viewIncome(){
   const Wd=[1,2,3,4,5,6,0].map(w=>{const rs=work.filter(r=>new Date(r.d+'T00:00').getDay()===w);const n=rs.length||1;return{w,n:rs.length,off:inc.filter(r=>r.off&&new Date(r.d+'T00:00').getDay()===w).length,m:rs.reduce((s,r)=>s+r.m,0)/n,e:rs.reduce((s,r)=>s+r.e,0)/n,u:rs.reduce((s,r)=>s+(r.u||0),0)/n}});
   const bw=Wd.reduce((a,b)=>b.m+b.e+(b.u||0)>a.m+a.e+(a.u||0)?b:a,Wd[0]);
   h+=top+`<section class="card"><h2>${titles[st.iv]}</h2>${(st.iv==='mtotal'||st.iv==='mavg')?'<p class="note" style="margin:0 0 6px">Tap a month’s bar or name to see every day of that month.</p>':''}${L}${fig('c2')}<p class="note" style="margin:8px 0 0">Business amount is not included here; it is in the Overview.</p></section>${extra}
-  <div class="grid2"><section class="card"><h2>${{mtotal:'Each month',mavg:'Each month',weekly:'Each week',daily:'Each day'}[st.iv]}, up or down</h2><div class="scroll" style="max-height:520px;overflow-y:auto"><table class="stack">${table}</table></div></section>
+  <div class="grid2"><section class="card"><h2>Each day of ${esc(ymLabel(CM.ym))}, up or down</h2><p class="note" style="margin:0 0 6px">Change the month at the top of the page.</p><div class="scroll" style="max-height:520px;overflow-y:auto"><table class="stack">${(()=>{const ym=CM.ym,t=todayISO(),end=ym===t.slice(0,7)?t:monthEnd(ym);
+    const keep=st.year;st.year='all';const by={};for(const r of data().inc)if(r.d.startsWith(ym))by[r.d]=r;st.year=keep;const all=[];if(ym)for(let d=ym+'-01';d<=end;d=addDays(d,1))all.push(by[d]||{d,m:0,e:0,none:true});
+    let prev=0;return`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
+      if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
+      if(r.none)return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r note" colspan="4" data-l="Status">Nothing entered</td></tr>`;
+      const c=chg(tot(r),prev);prev=tot(r);return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r">${mE(r,'m')}</td><td class="r">${mE(r,'e')}</td><td class="r"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).join('')}</tbody>`})()}</table></div></section>
   <section class="card"><h2>Average by weekday</h2><p class="note" style="margin:0 0 8px">${bw.n?'Your best day is usually '+FULLDAY[bw.w]+'.':''}</p>
   <table><thead><tr><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">Off days</th></tr></thead><tbody>${Wd.map(w=>`<tr><td>${WD[w.w]}${w===bw&&w.n?' <span class="upc">best</span>':''}</td><td class="r">${mE(w,'m')}</td><td class="r">${mE(w,'e')}</td><td class="r"><b>${inr(w.m+w.e+(w.u||0))}</b></td><td class="r">${w.off}</td></tr>`).join('')}</tbody></table></section></div>`;
   $('#view').innerHTML=h;
