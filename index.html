@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.11.30.79">
+<meta name="app-version" content="2026.11.30.80">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -247,6 +247,9 @@ nav.tabs a.nv:focus-visible,.menuonly:focus-visible,.lookbtn:focus-visible{outli
  .hero .big{font-size:clamp(44px,4.4vw,60px)!important}
 }
 .tm,th.tm{color:var(--m)!important;font-weight:800;filter:brightness(1.15) saturate(1.2)}.te,th.te{color:var(--e)!important;font-weight:800;filter:brightness(1.15) saturate(1.2)}
+:root{--ngr:#5dff9b;--nrd:#ff6b8f}[data-look=fintech],[data-look=bento],[data-look=sunset]{--ngr:#00b84a;--nrd:#ff1f5a}
+tr.wdrow td.amt,tr.wdrow td.amt b{color:var(--ngr)!important;font-weight:800;text-shadow:0 0 8px color-mix(in srgb,var(--ngr) 45%,transparent)}
+tr.offrow td,tr.offrow td.offtx b{color:var(--nrd)!important;text-shadow:0 0 8px color-mix(in srgb,var(--nrd) 40%,transparent)}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="shell">
@@ -1145,7 +1148,7 @@ function creditMonth(){const keep=st.year;st.year='all';const{inc,exp}=data();st
   if(ym&&st.year!=='all'&&st.year!==ym.slice(0,4))st.year=ym.slice(0,4);
   const I=inc.filter(r=>r.d.startsWith(ym)),X=exp.filter(x=>x.d.startsWith(ym));const work=I.filter(r=>!r.off);
   const credit=work.reduce((s,r)=>s+r.m+r.e+(r.u||0),0),xs=X.reduce((s,x)=>s+x.amt,0),cash=X.filter(x=>/^cash$/i.test(fixMode(x.mode))).reduce((s,x)=>s+x.amt,0);
-  return{months,ym,credit,xs,cash,gpay:xs-cash,days:work.length,off:I.filter(r=>r.off).length,biz:ym?bizOf(ym):0}}
+  return{months,ym,credit,xs,cash,gpay:xs-cash,xdays:new Set(X.map(x=>x.d)).size,days:work.length,off:I.filter(r=>r.off).length,biz:ym?bizOf(ym):0}}
 function viewIncome(){
   const CM=creditMonth();
   const{inc}=data();const work=inc.filter(r=>!r.off);const tot=r=>r.m+r.e+(r.u||0);
@@ -1164,6 +1167,7 @@ function viewIncome(){
    <div class="kpi"><span>Total expenses</span><b style="color:var(--x)">${inr(CM.xs)}</b></div>
    <div class="kpi"><span>Expenses paid by</span><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px"><div><small>Cash</small><b style="display:block;font-size:20px">${inr(CM.cash)}</b></div><div><small>GPay / online</small><b style="display:block;font-size:20px">${inr(CM.gpay)}</b></div></div></div>
    <div class="kpi"><span>Average per credit day</span><b>${inr(CM.days?CM.credit/CM.days:0)}</b><small>${inr(CM.credit)} ÷ ${CM.days} day${CM.days===1?'':'s'}</small></div>
+   <div class="kpi"><span>Average expenses per expense day</span><b style="color:var(--x)">${inr(CM.xdays?CM.xs/CM.xdays:0)}</b><small>${inr(CM.xs)} ÷ ${CM.xdays} day${CM.xdays===1?'':'s'}</small></div>
    <div class="kpi"><span>Business amount</span><b style="color:var(--b)">${inr(CM.biz)}</b></div>
    <div class="kpi"><span>Credit days / Off days</span><div style="display:flex;gap:14px;margin-top:4px"><div><small>Credit days</small><b style="display:block;font-size:20px">${CM.days}</b></div><div><small>Off days</small><b style="display:block;font-size:20px">${CM.off}</b></div></div></div></div>
   <div class="bar" style="padding:0;gap:10px;margin-top:14px">${segBtns('iv',[['mtotal','Monthly total'],['mavg','Monthly average'],['weekly','Weekly'],['daily','Daily']],st.iv)}</div>`;
@@ -1193,9 +1197,9 @@ function viewIncome(){
     const fd=d=>FULLDAY[new Date(d+'T00:00').getDay()];
     groups=all.map(r=>({label:String(+r.d.slice(8)),tip:dl(r.d)+' · '+fd(r.d)+(r.off?' · Off day':r.none?' · Nothing entered':''),bars:[[{v:r.m,c:'var(--m)',n:'Morning'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
     let prev=0;table=`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
-      if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
+      if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r offtx" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
       if(r.none)return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r note" colspan="4" data-l="Status">Nothing entered</td></tr>`;
-      const c=chg(tot(r),prev);prev=tot(r);return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r">${mE(r,'m')}</td><td class="r">${mE(r,'e')}</td><td class="r"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).join('')}</tbody>`;
+      const c=chg(tot(r),prev);prev=tot(r);return`<tr class="wdrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r amt">${mE(r,'m')}</td><td class="r amt">${mE(r,'e')}</td><td class="r amt"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).join('')}</tbody>`;
     const i=months.indexOf(ym),pm=months[i-1],nm=months[i+1];
     top=`<section class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">${ym?ymLabel(ym):''}, every day</h2>
       <div class="acts"><button class="btn" type="button" ${pm?`data-gm="${pm}"`:'disabled'}>‹ ${pm?ymLabel(pm):'Previous'}</button><button class="btn" type="button" ${nm?`data-gm="${nm}"`:'disabled'}>${nm?ymLabel(nm):'Next'} ›</button><button class="btn" type="button" data-iv="mtotal">All months</button></div></div>
@@ -1220,9 +1224,9 @@ function viewIncome(){
   <div class="grid2"><section class="card"><h2>Each day of ${esc(ymLabel(CM.ym))}, up or down</h2><p class="note" style="margin:0 0 6px">Newest day first. Change the month at the top of the page.</p><div class="scroll" style="max-height:520px;overflow-y:auto"><table class="stack">${(()=>{const ym=CM.ym,t=todayISO(),end=ym===t.slice(0,7)?t:monthEnd(ym);
     const keep=st.year;st.year='all';const by={};for(const r of data().inc)if(r.d.startsWith(ym))by[r.d]=r;st.year=keep;const all=[];if(ym)for(let d=ym+'-01';d<=end;d=addDays(d,1))all.push(by[d]||{d,m:0,e:0,none:true});
     let prev=0;return`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
-      if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
+      if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r offtx" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
       if(r.none)return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r note" colspan="4" data-l="Status">Nothing entered</td></tr>`;
-      const c=chg(tot(r),prev);prev=tot(r);return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r">${mE(r,'m')}</td><td class="r">${mE(r,'e')}</td><td class="r"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).reverse().join('')}</tbody>`})()}</table></div></section>
+      const c=chg(tot(r),prev);prev=tot(r);return`<tr class="wdrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r amt">${mE(r,'m')}</td><td class="r amt">${mE(r,'e')}</td><td class="r amt"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).reverse().join('')}</tbody>`})()}</table></div></section>
   <section class="card"><h2>Average by weekday</h2><p class="note" style="margin:0 0 8px">${bw.n?'Your best day is usually '+FULLDAY[bw.w]+'.':''}</p>
   <table><thead><tr><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">Off days</th></tr></thead><tbody>${Wd.map(w=>`<tr><td>${WD[w.w]}${w===bw&&w.n?' <span class="upc">best</span>':''}</td><td class="r">${mE(w,'m')}</td><td class="r">${mE(w,'e')}</td><td class="r"><b>${inr(w.m+w.e+(w.u||0))}</b></td><td class="r">${w.off}</td></tr>`).join('')}</tbody></table></section></div>`;
   $('#view').innerHTML=h;
