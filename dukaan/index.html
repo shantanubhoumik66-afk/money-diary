@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.86">
+<meta name="app-version" content="2026.11.30.87">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -678,7 +678,7 @@ function viewHome(){const t=today(),ym=t.slice(0,7),Y=homeYear();let sT=0,cashT=
 const PICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>';
 function printInv(b){const th=PS().paper==='th';return th?printThermal(b):doPrint(invHTML(b,false),false)}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-prn]');if(!x||!DB)return;e.preventDefault();const b=DB.bills.find(y=>y.id===x.dataset.prn);if(!b)return;x.classList.add('on');setTimeout(()=>x.classList.remove('on'),600);printInv(b)});
-function billLi(b){const bal=invNums(b).bal;return`<div class="lirow"><a class="li" href="#inv/${b.id}"><span class="t"><b>${esc(b.no)} · ${esc(b.cust?.name||'Walk-in customer')}</b><small>${dl(b.date)} · ${b.lines.length} item${b.lines.length===1?'':'s'} · ${esc(modeL(b.mode))}</small></span><span class="a">${inr(b.total)}${bal>0.5?`<br><span class="pill p-red">Due ${inr(bal)}</span>`:''}</span></a><button type="button" class="prnb" data-prn="${b.id}" aria-label="Print sale invoice for ${esc(b.cust?.name||'walk-in customer')}" title="Print">${PICON}</button></div>`}
+function billLi(b){const bal=invNums(b).bal;return`<div class="lirow"><a class="li" href="#inv/${b.id}"><span class="t"><b>${esc(b.no)} · ${esc(b.cust?.name||'Walk-in customer')}</b><small>${dl(b.date)} · ${b.lines.length} item${b.lines.length===1?'':'s'} · ${esc(modeL(b.mode))}</small></span><span class="a">${inr(b.total)}${bal>0.5?`<br><span class="pill p-red">Due ${inr(bal)}</span>`:bal<-0.5&&b.cust?(()=>{const pr=prevBal(b.cust.id,b.t0||b.t,b.id),dp=r2(-bal-Math.max(0,pr+(b.prevDep||0)-(b.prevDue||0)));return dp>0.5?`<br><span class="pill p-grn">Deposit ${inr(dp)}</span>`:''})():''}</span></a><button type="button" class="prnb" data-prn="${b.id}" aria-label="Print sale invoice for ${esc(b.cust?.name||'walk-in customer')}" title="Print">${PICON}</button></div>`}
 
 /* ---------- sale invoice (new or edit) ---------- */
 const PDEF={rod:1,invno:0,paid:0,addr:1,phone:1,dl:1,cust:1,custPhone:1,batch:1,prev:1,footer:1,upi:1,paper:'a4'};
@@ -1241,7 +1241,7 @@ function viewParties(tab){if(tab==='disc')return viewDiscStmt();tab=tab==='sup'?
       if($('#psym'))$('#psym').onchange=e=>{st.sym=e.target.value;draw()};return}
     const L=DB.custs.map(c=>({c,d:dueOf(c.id)})).filter(x=>!q||x.c.name.toLowerCase().includes(q)||(x.c.phone||'').includes(q)).sort((a,b)=>b.d-a.d||a.c.name.localeCompare(b.c.name));
     const tot=L.reduce((s,x)=>s+Math.max(0,x.d),0);partyChart(q?L.map(x=>x.c):[],'cust');
-    $('#pl').innerHTML=L.length?`<p class="note" style="margin:0 0 4px">Total to collect: <b class="red">${inr(tot)}</b></p><div class="list">${L.map(({c,d})=>`<a class="li" href="#party/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${d>0.5?`<span class="red">${inr(d)}</span><br><small class="note">to collect</small>`:d<-0.5?`<span class="grn">${inr(-d)}</span><br><small class="note">advance</small>`:'<span class="pill p-grn">Settled</span>'}</span></a>`).join('')}</div>`:'<p class="empty">No customers yet. They are added when you save a sale invoice with a customer name.</p>'};
+    $('#pl').innerHTML=L.length?`<p class="note" style="margin:0 0 4px">Total to collect: <b class="red">${inr(tot)}</b></p><div class="list">${L.map(({c,d})=>`<a class="li" href="#party/${c.id}"><span class="t"><b>${esc(c.name)}</b><small>${esc(c.phone||'No mobile')}</small></span><span class="a">${d>0.5?`<span class="red">${inr(d)}</span><br><small class="note">to collect</small>`:d<-0.5?`<span class="pill p-grn">Deposit ${inr(-d)}</span>`:'<span class="pill p-grn">Settled</span>'}</span></a>`).join('')}</div>`:'<p class="empty">No customers yet. They are added when you save a sale invoice with a customer name.</p>'};
   $('#pq').oninput=e=>{st.pq=e.target.value;draw()};
   $('#pf').onsubmit=async e=>{e.preventDefault();const n=$('#pn').value.trim();if(!n)return;const rec={id:uid(),name:n,phone:$('#pp').value.trim(),t:Date.now()};
     if(tab==='sup'){DB.sups.push(rec);await persist();location.hash='#sup/'+rec.id;return}DB.custs.push(rec);await persist();viewParties(tab);flash('✓ Customer added.')};draw()}
@@ -1385,7 +1385,7 @@ function viewParty(id){const c=custById(id);if(!c){location.hash='#parties';retu
   const msg=`Hello ${c.name},\nYour pending amount at *${S.name||'our shop'}* is *₹${r2(due).toLocaleString('en-IN')}*.${S.upi?`\nPay by UPI: ${S.upi}`:''}\nPlease pay at your convenience. Thank you!`;
   $('#view').innerHTML=`<div class="row"><a class="btn sm" href="#parties">← Customers</a></div>
    <div class="two"><section class="card stack"><div class="row"><div class="sp"><h2>${esc(c.name)}</h2><span class="note">${esc(c.phone||'No mobile number')}</span></div>
-    <div style="text-align:right">${due>0.5?`<span class="note">To collect</span><br><b class="red" style="font-size:22px">${inr(due)}</b>`:due<-0.5?`<span class="note">Advance</span><br><b class="grn" style="font-size:22px">${inr(-due)}</b>`:'<span class="pill p-grn">Settled</span>'}</div></div>${partyTools('cust',c)}
+    <div style="text-align:right">${due>0.5?`<span class="note">To collect</span><br><b class="red" style="font-size:22px">${inr(due)}</b>`:due<-0.5?`<span class="note">Deposit</span><br><b class="grn" style="font-size:22px">${inr(-due)}</b>`:'<span class="pill p-grn">Settled</span>'}</div></div>${partyTools('cust',c)}
     ${custMonth(c)}
     <div class="row">${due>0.5?`<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${phoneWA(c.phone)}?text=${encodeURIComponent(msg)}">WhatsApp reminder</a>`:''}${c.phone?`<a class="btn" href="tel:${esc(c.phone)}">Call</a>`:''}<a class="btn" href="#new" id="billFor">New sale invoice</a></div>
     <h3>Account</h3>${ev.length?`<table class="t"><thead><tr><th>Date</th><th>Details</th><th class="r">Invoice</th><th class="r">Paid</th><th class="r">Balance</th></tr></thead><tbody>${ev.slice().reverse().map(e=>`<tr><td>${dl(e.d)}</td><td>${e.bill?`<a href="#inv/${e.bill}">${esc(e.txt)}</a>`:esc(e.txt)}${e.pay?` <button class="btn sm red" data-dp="${e.pay}" type="button" style="min-height:28px;padding:0 8px">✕</button>`:''}</td><td class="r">${e.dr?r2(e.dr):''}</td><td class="r">${e.cr?r2(e.cr):''}</td><td class="r ${e.bal>0.5?'red':e.bal<-0.5?'grn':''}">${r2(e.bal)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No invoices or payments yet.</p>'}</section>
