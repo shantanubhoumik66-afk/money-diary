@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.88">
+<meta name="app-version" content="2026.11.30.89">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -910,11 +910,17 @@ function invDate(v){if(v==null||v==='')return'';const ok=(y,m,d)=>{y=+y;if(y<100
 function invMode(v,due,pay){const s=String(v??'').trim().toLowerCase();
   if(/cash/.test(s))return'Cash';if(/upi|g\s*pay|google|phone\s*pe|paytm|bhim|online|qr/.test(s))return'UPI';if(/card|debit|credit\s*card|pos/.test(s))return'Card';if(/bank|neft|imps|rtgs|transfer|cheque|check/.test(s))return'Bank';
   if(/due|credit|udh?aa?r|baki|pending/.test(s))return'Due';return due>=pay-0.5&&pay>0?'Due':'Cash'}
-function invImpRows(){const I=st.bimp,g=(r,k)=>I.map[k]==null?null:r[I.map[k]];const out=[],bad=[];let prevName='',blank=0;
-  for(const[idx,r]of I.rows.entries()){if(idx<=I.hr||!r)continue;const date=invDate(g(r,'date'));const name=String(g(r,'cust')??'').trim().replace(/\s+/g,' ').toUpperCase();
+function invImpRows(){const I=st.bimp,g=(r,k)=>I.map[k]==null?null:r[I.map[k]];const out=[],bad=[];let prevName='',blank=0,ctxY='';
+  const hdr=I.hr>=0?(I.rows[I.hr]||[]).map(c=>String(c??'').trim().toLowerCase()):[];
+  for(const[idx,r]of I.rows.entries()){if(idx<=I.hr||!r)continue;const cells=r.map(c=>String(c??'').trim());
+    if(hdr.length&&cells.filter(c=>c&&hdr.includes(c.toLowerCase())).length>=2)continue;
+    const numbers=cells.filter((c,i)=>i!==I.map.date&&/\d/.test(c)&&!isNaN(num(c))&&num(c)>0).length;const txt=cells.join(' ').toLowerCase();
+    const mt=txt.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-',.]*(\d{2,4})\b/);if(mt&&!numbers){ctxY=String(mt[2].length===2?2000+ +mt[2]:+mt[2]);continue}
+    let date=invDate(g(r,'date'));if(!date){const m2=String(g(r,'date')??'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})$/);if(m2)date=invDate(m2[1]+'/'+m2[2]+'/'+(ctxY||today().slice(0,4)))}const name=String(g(r,'cust')??'').trim().replace(/\s+/g,' ').toUpperCase();
     if(/^(grand\s*)?total\b/i.test(name)||/^(grand\s*)?total\b/i.test(String(g(r,'date')??'').trim()))continue;
     const has=k=>I.map[k]!=null&&String(g(r,k)??'').trim()!=='';let bill=num(g(r,'bill')),pay=has('pay')?num(g(r,'pay')):bill;if(!has('bill'))bill=pay;
     const dv=g(r,'due');let due=has('due')&&(typeof dv==='number'||/\d/.test(String(dv)))?num(dv):has('paid')&&String(g(r,'paid')??'').trim()!==''?pay-num(g(r,'paid')):0;
+    if(!date&&!(pay>0||bill>0))continue;
     if(!date||!(pay>0||bill>0)){if(r.some(c=>String(c??'').trim()))bad.push({row:idx+1,why:!date?(String(g(r,'date')??'').trim()?'date not understood: “'+String(g(r,'date')).trim()+'”':'no date'):'no amount',name});continue}
     let nm=name;if(!nm||/^WALK/.test(nm)){if(!nm&&prevName){blank++;if(I.blank==='above')nm=prevName}}else prevName=nm;
     if(!(pay>0))pay=bill;if(bill<pay)bill=pay;due=Math.max(0,Math.min(r2(due),pay));const mode=invMode(g(r,'mode'),due,pay);
@@ -930,7 +936,9 @@ async function invImpFile(f){try{let rows,sheets=null,sheet='';
     const{hr,map}=invImpGuess(rows);st.bimp={file:f.name,rows,hr,map,dup:'skip',sheets,sheet};location.hash='#bills/import';if(route().a==='import')render()}
   catch(e){flash('Could not read this file: '+esc(e.message||'unknown error'),1)}}
 function viewInvImport(){const I=st.bimp;if(!I){location.hash='#bills';return}const hdr=I.hr>=0?I.rows[I.hr]:[];const W=Math.max(...I.rows.slice(0,20).map(r=>r.length));
-  const{L,bad,blank}=invImpRows();const nd=L.filter(x=>x.dup).length;const use=L.filter(x=>I.dup==='add'||!x.dup);
+  const{L,bad,blank}=invImpRows();const nd=L.filter(x=>x.dup).length;I.skipM=I.skipM||{};
+  const MS=[...new Set(L.map(x=>x.date.slice(0,7)))].sort().reverse();const use=L.filter(x=>(I.dup==='add'||!x.dup)&&!I.skipM[x.date.slice(0,7)]);
+  const mRow=m=>{const A=L.filter(x=>x.date.slice(0,7)===m),U=A.filter(x=>I.dup==='add'||!x.dup);return`<tr><td><label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" data-bm="${m}" ${I.skipM[m]?'':'checked'} style="width:20px;height:20px">${ymL(m)}</label></td><td class="r">${U.length}${A.length>U.length?` <small class="note">(+${A.length-U.length} saved)</small>`:''}</td><td class="r">${inr(r2(U.reduce((s,x)=>s+x.pay,0)))}</td><td class="r red">${inr(r2(U.reduce((s,x)=>s+x.due,0)))}</td></tr>`};
   const T=use.reduce((a,x)=>({b:a.b+x.bill,p:a.p+x.pay,d:a.d+x.due}),{b:0,p:0,d:0});const lf=DB.shop.linkFrom||'';const md=lf?use.filter(x=>x.date.slice(0,7)>=lf):[];const early=use.map(x=>x.date.slice(0,7)).filter(m=>lf&&m<lf).sort()[0]||'';
   const newC=new Set(use.filter(x=>x.name&&!DB.custs.some(c=>c.name.toLowerCase()===x.name.toLowerCase())).map(x=>x.name.toLowerCase())).size;
   const opt=k=>`<option value="">— not in file —</option>`+Array.from({length:W},(_,i)=>`<option value="${i}" ${String(I.map[k])===String(i)?'selected':''}>Column ${i+1}${hdr[i]!=null&&String(hdr[i]).trim()?': '+esc(String(hdr[i]).trim()):''}</option>`).join('');
@@ -940,10 +948,11 @@ function viewInvImport(){const I=st.bimp;if(!I){location.hash='#bills';return}co
     ${bad.length?`<div class="msg err" style="margin:0"><b>${bad.length} row${bad.length===1?' was':'s were'} skipped:</b><br>${bad.slice(0,15).map(x=>`Row ${x.row}${x.name?' · '+esc(x.name):''}: ${esc(x.why)}`).join('<br>')}${bad.length>15?'<br>…':''}<br><small>Fix these in Excel and import again. Rows already saved are skipped automatically.</small></div>`:''}
     <div class="grid g2">${['date','cust','bill','pay','due','mode','paid'].map(k=>IMPB.find(x=>x[0]===k)).map(([k,t])=>`<label class="f">${t}<select class="in" data-bmap="${k}">${opt(k)}</select></label>`).join('')}</div>
     ${nd?`<div class="msg" style="margin:0"><b>${nd} row${nd===1?' is':'s are'} already in My Shop</b> (same date, customer and amount), so ${nd===1?'it is':'they are'} skipped:<br>${L.filter(x=>x.dup).slice(0,10).map(x=>`Row ${x.row} · ${esc(x.name||'Walk-in')} · ${dl(x.date)} · ${inr(x.pay)} → <a href="#inv/${x.dupB.id}">${esc(x.dupB.no)}</a>${x.dupB.imp?` <small class="note">(imported from ${esc(x.dupB.impFile||'a file')})</small>`:' <small class="note">(made in My Shop)</small>'}`).join('<br>')}</div><label class="f">${nd} invoice${nd===1?' looks':'s look'} already saved (same date, customer and amount)<select class="in" id="bDup"><option value="skip" ${I.dup==='skip'?'selected':''}>Skip them (recommended)</option><option value="add" ${I.dup==='add'?'selected':''}>Import them again anyway</option></select></label>`:''}
+    ${MS.length?`<h3 style="margin:4px 0 0">Months in this file</h3><p class="note" style="margin:0">Each month is imported into its own month. Untick a month to leave it out.</p>
+    <div style="overflow-x:auto"><table class="t"><thead><tr><th>Month</th><th class="r">Invoices</th><th class="r">Sales</th><th class="r">Due</th></tr></thead><tbody>${MS.map(mRow).join('')}</tbody></table></div>`:''}
     <div class="grid g2" style="gap:8px"><div class="kpi"><span>Bill amount</span><b>${inr(T.b)}</b></div><div class="kpi"><span>Payable (sales)</span><b>${inr(T.p)}</b></div><div class="kpi"><span>Received</span><b>${inr(T.p-T.d)}</b></div><div class="kpi"><span>Due</span><b class="red">${inr(T.d)}</b></div></div>
     <div style="overflow-x:auto"><table class="t"><thead><tr><th>Date</th><th>Client</th><th class="r">Bill</th><th class="r">Payable</th><th class="r">Due</th><th>Mode</th><th></th></tr></thead><tbody>
-     ${L.slice(0,40).map(x=>`<tr style="${x.dup&&I.dup!=='add'?'opacity:.45':''}"><td>${dl(x.date)}</td><td>${esc(x.name||'Walk-in')}</td><td class="r">${inr(x.bill)}</td><td class="r">${inr(x.pay)}</td><td class="r">${x.due?`<span class="red">${inr(x.due)}</span>`:'—'}</td><td>${esc(modeL(x.mode))}</td><td>${x.dup?`<a class="pill p-gry" href="#inv/${x.dupB.id}" title="Open the saved invoice">Saved as ${esc(x.dupB.no)}${x.dupB.imp?'':' (made in app)'}</a>`:''}</td></tr>`).join('')}</tbody></table></div>
-    ${L.length>40?`<p class="note" style="margin:0">…and ${L.length-40} more.</p>`:''}
+     ${MS.map(m=>{const A=L.filter(x=>x.date.slice(0,7)===m).sort((a,b)=>b.date.localeCompare(a.date)||a.row-b.row);return`<tr><td colspan="7" style="background:var(--mist);font-weight:800;${I.skipM[m]?'opacity:.45;text-decoration:line-through':''}">${ymL(m)} · ${A.length} row${A.length===1?'':'s'}</td></tr>`+A.slice(0,15).map(x=>`<tr style="${(x.dup&&I.dup!=='add')||I.skipM[m]?'opacity:.45':''}"><td>${dl(x.date)}</td><td>${esc(x.name||'Walk-in')}</td><td class="r">${inr(x.bill)}</td><td class="r">${inr(x.pay)}</td><td class="r">${x.due?`<span class="red">${inr(x.due)}</span>`:'—'}</td><td>${esc(modeL(x.mode))}</td><td>${x.dup?`<a class="pill p-gry" href="#inv/${x.dupB.id}" title="Open the saved invoice">Saved as ${esc(x.dupB.no)}${x.dupB.imp?'':' (made in app)'}</a>`:''}</td></tr>`).join('')+(A.length>15?`<tr><td colspan="7" class="note">…and ${A.length-15} more in ${ymL(m)}</td></tr>`:'')}).join('')}</tbody></table></div>
     ${!L.length?'<p class="msg err">No invoices found. Check that “Date” and “Bill amount” point to the right columns.</p>':''}
     <ul class="note" style="margin:0;padding-left:18px">
      <li>Discount = Bill amount − Payable amount. Received = Payable − Due. Each due goes on that client’s account${newC?` (${newC} new client${newC===1?'':'s'} will be added to Parties)`:''}.</li>
@@ -952,7 +961,7 @@ function viewInvImport(){const I=st.bimp;if(!I){location.hash='#bills';return}co
     ${early?`<label class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" id="bLink" ${I.link!==false?'checked':''} style="width:22px;height:22px;flex:none;margin-top:2px"><span>Send these months’ nett to Money Diary too (from <b>${ymL(early)}</b>)<br><small class="note">Keep this on if you removed the Business amounts you typed by hand for these months. Turn it off if you still have them typed, or they will be counted twice.</small></span></label>`:''}
     <button class="btn pri" id="bImpGo" style="min-height:50px" ${use.length?'':'disabled'}>Import ${use.length} sale invoice${use.length===1?'':'s'}</button></section>`;
   $$('[data-bmap]').forEach(x=>x.onchange=()=>{I.map[x.dataset.bmap]=x.value===''?null:+x.value;viewInvImport()});
-  if($('#bDup'))$('#bDup').onchange=e=>{I.dup=e.target.value;viewInvImport()};if($('#bBlank'))$('#bBlank').onchange=e=>{I.blank=e.target.value;viewInvImport()};if($('#bSheet'))$('#bSheet').onchange=e=>{const x=I.sheets.find(y=>y.name===e.target.value);if(!x)return;const g=invImpGuess(x.rows);Object.assign(I,{sheet:x.name,rows:x.rows,hr:g.hr,map:g.map});viewInvImport()};if($('#bLink'))$('#bLink').onchange=e=>{I.link=e.target.checked};
+  if($('#bDup'))$('#bDup').onchange=e=>{I.dup=e.target.value;viewInvImport()};$$('[data-bm]').forEach(x=>x.onchange=()=>{I.skipM[x.dataset.bm]=!x.checked;viewInvImport()});if($('#bBlank'))$('#bBlank').onchange=e=>{I.blank=e.target.value;viewInvImport()};if($('#bSheet'))$('#bSheet').onchange=e=>{const x=I.sheets.find(y=>y.name===e.target.value);if(!x)return;const g=invImpGuess(x.rows);Object.assign(I,{sheet:x.name,rows:x.rows,hr:g.hr,map:g.map});viewInvImport()};if($('#bLink'))$('#bLink').onchange=e=>{I.link=e.target.checked};
   $('#bImpGo').onclick=async()=>{const imp=uid(),now=Date.now();let k=0;const madeC=new Set();
     for(const x of [...use].sort((a,b)=>a.date.localeCompare(b.date)||a.row-b.row)){let cust=null;
       if(x.name){cust=DB.custs.find(c=>c.name.toLowerCase()===x.name.toLowerCase());if(!cust){cust={id:uid(),name:x.name,phone:'',addr:'',imp,t:now};DB.custs.push(cust);madeC.add(cust.id)}}
