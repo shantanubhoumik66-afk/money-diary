@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.11.30.83">
+<meta name="app-version" content="2026.11.30.84">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -257,6 +257,7 @@ tr.offrow td,tr.offrow td.offtx b{color:var(--nrd)!important;text-shadow:0 0 8px
 [data-look=fintech],[data-look=bento],[data-look=sunset]{--k1:#00a844;--k2:#e8174a;--k3:#5c9e00;--k4:#7c3aed;--k5:#c98a00;--k6:#e06a00;--k7:#0096c7;--k8:#c2189a}
 .ckpis .kpi.nk span,.ckpis .kpi.nk b,.ckpis .kpi.nk small{color:var(--k)!important}.ckpis .kpi.nk b{text-shadow:0 0 10px color-mix(in srgb,var(--k) 45%,transparent)}.ckpis .kpi.nk span{font-weight:700}
 [data-look=fintech] .ckpis .kpi.nk b,[data-look=bento] .ckpis .kpi.nk b,[data-look=sunset] .ckpis .kpi.nk b{text-shadow:none}
+tr.wdrow td.amt.am::before{color:var(--nmo)!important;font-weight:800}tr.wdrow td.amt.ae::before{color:var(--nev)!important;font-weight:800}tr.wdrow td.amt:not(.am):not(.ae)::before{color:var(--ngr)!important;font-weight:800}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="shell">
