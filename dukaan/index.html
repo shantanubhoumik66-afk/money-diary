@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.74">
+<meta name="app-version" content="2026.11.30.75">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +39,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:70
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .kpi small{display:block;margin-top:2px}
+.cmpw>summary::-webkit-details-marker{display:none}.cmpw>summary{cursor:pointer}
 .kpi span{display:block;font-size:12.5px;font-weight:700;color:var(--muted)}.kpi b{display:block;font-size:22px;font-weight:800;margin-top:2px}
 .hero{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border:0}.hero span{color:#d5fbf4}
 .list{display:flex;flex-direction:column}
@@ -443,8 +444,17 @@ function cmpChart(sel,S){if(!sel.length)return'<p class="empty">Pick at least on
      <text x="${cx}" y="${top+ph+22}" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--muted)">${ymS(k)}</text></g>`}).join('');
   return`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.min(W,560)}px;max-height:260px" role="img" aria-label="Sales by month: ${sel.map(k=>ymL(k)+' '+inr(S[k]||0)).join(', ')}">
    <line x1="0" x2="${W}" y1="${top+ph}" y2="${top+ph}" stroke="var(--line)" stroke-width="1.5"/>${bars}</svg></div>`}
+/* which customers made the sales go up or down between two months */
+function cmpWhy(a,b){const M={};const add=(bl,k)=>{const id=bl.cust?bl.cust.id:'walkin';const o=M[id]||(M[id]={id,name:bl.cust?(custById(bl.cust.id)||bl.cust).name:'Walk-in customers',a:0,b:0});o[k]+=bl.total};
+  for(const bl of DB.bills){if(bl.date.startsWith(a))add(bl,'a');else if(bl.date.startsWith(b))add(bl,'b')}
+  const L=Object.values(M).map(x=>({...x,a:r2(x.a),b:r2(x.b),d:r2(x.b-x.a)})).filter(x=>Math.abs(x.d)>0.005);
+  const up=L.filter(x=>x.d>0).sort((p,q)=>q.d-p.d),dn=L.filter(x=>x.d<0).sort((p,q)=>p.d-q.d);
+  const it=x=>`<a class="li" href="${x.id==='walkin'?'#bills':'#party/'+x.id}"><span class="t"><b>${esc(x.name)}</b><small>${inr(x.a)} → ${inr(x.b)}${!x.a?' · <b>new this month</b>':!x.b?' · <b>did not buy</b>':''}</small></span><span class="a ${x.d>0?'grn':'red'}">${x.d>0?'▲ +':'▼ −'}${inr(Math.abs(x.d))}</span></a>`;
+  const part=(t,A,cls)=>A.length?`<h4 class="${cls}" style="margin:10px 0 2px">${t} · ${A.length} customer${A.length===1?'':'s'} · ${A[0].d>0?'+':'−'}${inr(Math.abs(r2(A.reduce((s,x)=>s+x.d,0))))}</h4><div class="list">${A.slice(0,10).map(it).join('')}</div>${A.length>10?`<p class="note" style="margin:2px 0">…and ${A.length-10} more (${A[0].d>0?'+':'−'}${inr(Math.abs(r2(A.slice(10).reduce((s,x)=>s+x.d,0))))})</p>`:''}`:'';
+  return L.length?part('▲ Bought more',up,'grn')+part('▼ Bought less',dn,'red'):'<p class="note">No change by customer.</p>'}
 function cmpDiff(sel,S){if(sel.length<2)return'';const row=(a,b)=>{const x=S[a]||0,y=S[b]||0,d=y-x,pc=x?Math.round(d/x*100):null;
-    return`<div class="li" style="cursor:default"><span class="t"><b>${ymS(a)} → ${ymS(b)}</b><small>${inr(x)} → ${inr(y)}</small></span><span class="a ${d>0?'grn':d<0?'red':''}">${d>0?'▲ +':d<0?'▼ −':''}${inr(Math.abs(d))}${pc!=null&&d?`<br><small>${d>0?'+':'−'}${Math.abs(pc)}%</small>`:''}</span></div>`};
+    return`<details class="cmpw"><summary class="li" style="list-style:none"><span class="t"><b>${ymS(a)} → ${ymS(b)}</b><small>${inr(x)} → ${inr(y)} · <u>tap to see why</u></small></span><span class="a ${d>0?'grn':d<0?'red':''}">${d>0?'▲ +':d<0?'▼ −':''}${inr(Math.abs(d))}${pc!=null&&d?`<br><small>${d>0?'+':'−'}${Math.abs(pc)}%</small>`:''}</span></summary>
+     <div style="padding:2px 0 10px 8px;border-left:3px solid var(--line);margin-left:4px">${cmpWhy(a,b)}</div></details>`};
   const pairs=[];for(let i=1;i<sel.length;i++)pairs.push(row(sel[i-1],sel[i]));if(sel.length>2)pairs.push(row(sel[0],sel[sel.length-1]).replace('<b>','<b>Overall: '));
   return`<div class="list">${pairs.join('')}</div>`}
 function bindCmp(){const card=$('#cmpCard');if(!card)return;const save=a=>{try{localStorage.setItem('myshop.cmp',JSON.stringify(a))}catch(e){}card.outerHTML=cmpHTML();bindCmp()};
