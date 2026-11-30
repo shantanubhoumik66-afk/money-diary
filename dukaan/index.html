@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.66">
+<meta name="app-version" content="2026.11.30.67">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1261,14 +1261,29 @@ function viewBuyers(){st.bw1=st.bw1||'';st.bw2=st.bw2||'';
 /* ---------- discount statement for a customer: MRP value, sales value, discount, % ---------- */
 function discStmt(c){const B=DB.bills.filter(b=>b.cust&&b.cust.id===c.id).sort((a,b)=>a.date.localeCompare(b.date));const t=today();
   const sales=r2(B.reduce((s,b)=>s+b.total,0)),disc=r2(B.reduce((s,b)=>s+discEff(b),0)),mrp=r2(sales+disc),pct=mrp>0?r2(disc/mrp*100):0;return{B,from:B.length?B[0].date:'',to:t,sales,disc,mrp,pct}}
-function discHTML(c){const S=DB.shop,P=PS(),D=discStmt(c);const two=v=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-  return`<div class="inv"><div class="hd"><div><h1>${rodOn()?rodInline():''}${esc(S.name||'My Shop')}${rodOn()?rodInline():''}</h1>${P.addr&&S.addr?`<div>${esc(S.addr)}</div>`:''}${S.phone?`<div>Ph: ${esc(S.phone)}</div>`:''}</div><div style="text-align:right"><div>Date: ${dl(D.to)}</div></div></div>
+function discHTML(c,thermal){const S=DB.shop,P=PS(),D=discStmt(c);const two=v=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return`<div class="inv ${thermal?'th':''}"><div class="hd"><div><h1>${rodOn()?rodInline():''}${esc(S.name||'My Shop')}${rodOn()?rodInline():''}</h1>${P.addr&&S.addr?`<div>${esc(S.addr)}</div>`:''}${S.phone?`<div>Ph: ${esc(S.phone)}</div>`:''}</div><div ${thermal?'':'style="text-align:right"'}><div>Date: ${dl(D.to)}</div></div></div>
    <div class="ds-t">DISCOUNT STATEMENT</div>
    <div class="ds-k"><span>Customer</span><b>${esc(c.name)}${c.phone?' · '+esc(c.phone):''}</b><span>Period</span><b>${D.from?dl(D.from):'—'} to ${dl(D.to)}</b><span>Invoices</span><b>${D.B.length}</b></div>
    <table class="ds"><tbody><tr><td>Total MRP value</td><td class="r">₹ ${two(D.mrp)}</td></tr><tr><td>Sales value (you paid)</td><td class="r">₹ ${two(D.sales)}</td></tr>
     <tr class="g"><td>Total discount given (${D.pct}%)</td><td class="r">₹ ${two(D.disc)}</td></tr></tbody></table>
    <div class="ds-n">Total discount = Total MRP value − Sales value. Discount % = discount ÷ MRP value × 100.</div>
    <div class="ft">${esc(S.footer||'Thank you! Please visit again.')}</div></div>`}
+async function escposDisc(c){const hdr=rodOn()?await headerRaster(S0name(),prnCfg().cols):null;const S=DB.shop,P=PS(),W=prnCfg().cols,D=discStmt(c);
+  const out=[];const E=(...x)=>out.push(...x);const T=s=>{for(const ch of asc(s))out.push(ch.charCodeAt(0))};const NL=()=>E(10);const line=(ch='-')=>{T(ch.repeat(W));NL()};
+  const wrap=(s,w)=>{s=asc(s);const r=[];while(s.length>w){let i=s.lastIndexOf(' ',w);if(i<w*0.5)i=w;r.push(s.slice(0,i));s=s.slice(i).trimStart()}r.push(s);return r};
+  const lr=(l,r)=>{l=asc(l);r=asc(r);const sp=W-l.length-r.length;if(sp<1){T(l);NL();T(' '.repeat(Math.max(0,W-r.length))+r)}else T(l+' '.repeat(sp)+r);NL()};const center=x=>wrap(x,W).forEach(y=>{T(y);NL()});
+  const rs=v=>'Rs.'+Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  E(27,64);E(27,116,0);E(27,97,1);if(hdr){E(...hdr);NL()}else{E(27,69,1);E(29,33,0x11);center(S.name||'My Shop');E(29,33,0);E(27,69,0)}
+  if(P.addr&&S.addr)center(S.addr);if(S.phone)center('Ph: '+S.phone);
+  E(27,74,30);E(27,69,1);center('DISCOUNT STATEMENT');E(27,69,0);E(27,97,0);NL();
+  lr('Customer:',c.name);if(c.phone)lr('Mobile:',c.phone);lr('From:',D.from?dl(D.from):'-');lr('To:',dl(D.to));lr('Invoices:',String(D.B.length));
+  line();lr('Total MRP value',rs(D.mrp));lr('Sales value (paid)',rs(D.sales));line();
+  E(27,69,1);lr('Discount ('+D.pct+'%)',rs(D.disc));E(27,69,0);line();
+  E(27,97,1);center(S.footer||'Thank you! Please visit again.');E(27,97,0);
+  const cf=prnCfg();E(27,100,Math.max(1,Math.min(10,+cf.feed||4)));if(cf.cut)E(29,86,66,0);return new Uint8Array(out)}
+async function printDiscThermal(c){if(await prnReady()){try{await prnSend(await escposDisc(c));flash('✓ Sent to the receipt printer.');return}catch(e){PRN.kind='';flash('Printer did not answer. Check the cable and power, then try again. Opening the normal print window instead.',1)}}
+  doPrint(discHTML(c,true),true)}
 function viewDiscStmt(){st.dsq=st.dsq||'';
   $('#view').innerHTML=`<div class="row"><h2 class="sp">Parties</h2><a class="btn sm" href="#perf">📈 Customer performance</a></div>
    <div class="chips"><a class="chip" href="#parties" style="display:flex;align-items:center;text-decoration:none">Customers (due)</a><a class="chip" href="#parties/sup" style="display:flex;align-items:center;text-decoration:none">Suppliers (party payment)</a><a class="chip on" href="#parties/disc" style="display:flex;align-items:center;text-decoration:none">🧾 Discount statement</a></div>
@@ -1279,9 +1294,9 @@ function viewDiscStmt(){st.dsq=st.dsq||'';
     $('#dsl').innerHTML=!q?'':L.length?`<div class="list">${L.slice(0,12).map(c=>{const D=discStmt(c);return`<a class="li ${st.dsc===c.id?'on':''}" href="#" data-dsc="${c.id}" style="${st.dsc===c.id?'outline:2px solid var(--acc);outline-offset:-2px':''}"><span class="t"><b>${esc(c.name)}</b><small>${D.B.length} invoice${D.B.length===1?'':'s'}${D.from?' · since '+dl(D.from):''}</small></span><span class="a" style="color:#b45309">${inr(D.disc)}<br><small class="note">discount</small></span></a>`}).join('')}</div>`:'<p class="empty">No customer with that name.</p>';
     $$('[data-dsc]').forEach(a=>a.onclick=e=>{e.preventDefault();st.dsc=a.dataset.dsc;draw()});
     const c=q&&st.dsc&&L.some(x=>x.id===st.dsc)?custById(st.dsc):null;
-    $('#dsv').innerHTML=c?`<section class="card stack"><div class="row"><button class="btn pri" id="dsP" style="min-height:48px">${PICON} Print</button><button class="btn pri" id="dsF" style="min-height:48px">📄 PDF</button></div>${discHTML(c)}
+    $('#dsv').innerHTML=c?`<section class="card stack"><div class="row"><button class="btn pri" id="dsP" style="min-height:48px">${PICON} Print ${PS().paper==='th'?'3-inch':'A4'}</button><button class="btn pri" id="dsF" style="min-height:48px">📄 PDF</button><button class="btn" id="dsP2">Print ${PS().paper==='th'?'A4':'3-inch'}</button></div>${discHTML(c)}
       ${discStmt(c).disc<0.005?'<p class="note" style="margin:0">No discount is recorded for this customer yet. For imported invoices you can set their discount % on the customer’s page.</p>':''}</section>`:'';
-    if(c){$('#dsP').onclick=()=>doPrint(discHTML(c),false);
+    if(c){const th=PS().paper==='th',pr=x=>x?printDiscThermal(c):doPrint(discHTML(c),false);$('#dsP').onclick=()=>pr(th);$('#dsP2').onclick=()=>pr(!th);
       $('#dsF').onclick=async()=>{const btn=$('#dsF');btn.disabled=true;btn.textContent='Making PDF…';try{const pic=await htmlPic(discHTML(c),700,'image/jpeg');const pdf=await pdfFromJpeg(pic.blob,pic.w,pic.h);
         await saveOrShare(pdf,('Discount-statement-'+c.name).replace(/[^\w-]+/g,'-')+'.pdf','Discount statement · '+c.name)}catch(e){flash('Could not make the PDF here. Use Print → Save as PDF instead.',1)}finally{btn.disabled=false;btn.textContent='📄 PDF'}}}};
   $('#dsq').oninput=e=>{st.dsq=e.target.value;draw()};draw()}
