@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.29.65">
+<meta name="app-version" content="2026.11.30.66">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,6 +68,7 @@ a.askgo{color:var(--acc);font-weight:800;text-decoration:underline;text-decorati
 table.t{width:100%;border-collapse:collapse;font-size:13.5px}table.t th,table.t td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}table.t th{font-size:12px;color:var(--muted)}table.t .r{text-align:right}
 /* invoice */
 .inv{background:#fff;color:#000;border:1px solid var(--line);border-radius:12px;padding:16px;font-size:13px}
+.inv .ds-t{text-align:center;font-size:17px;font-weight:800;letter-spacing:.06em;margin:14px 0 12px}.inv .ds-k{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px}.inv .ds-k b{font-weight:700}.inv table.ds{width:100%;border-collapse:collapse;margin:4px 0 10px}.inv table.ds td{border:1px solid #000;padding:9px 10px;font-size:14px}.inv table.ds td.r{text-align:right;white-space:nowrap}.inv table.ds tr.g td{font-weight:800;font-size:16px;background:#f2f2f2}.inv .ds-n{font-size:12px;margin-top:10px}
 .inv h1{font-size:20px}.inv .hd{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:8px}
 .inv .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.inv .tw table{min-width:560px}.inv.th .tw table{min-width:0}@media print{.inv .tw table{min-width:0}}
 .inv table{width:100%;border-collapse:collapse;margin:8px 0}.inv th,.inv td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left;vertical-align:top}.inv th{font-size:11px;text-transform:uppercase}.inv .r{text-align:right}
@@ -804,6 +805,31 @@ function invText(b){const S=DB.shop,P=PS();const{t,pDue,pDep,nett,recv,bal}=invN
 const waBill=b=>'https://wa.me/'+phoneWA(b.cust?.phone)+'?text='+encodeURIComponent(invText(b));
 function doPrint(html,thermal){$('#print').innerHTML=html;let ps=$('#pstyle');if(!ps){ps=document.createElement('style');ps.id='pstyle';document.head.appendChild(ps)}
   ps.textContent=thermal?'@page{size:80mm auto;margin:3mm}':'@page{size:A4;margin:10mm}';setTimeout(()=>print(),60)}
+/* any .inv block -> picture */
+async function htmlPic(html,W,type){const host=document.createElement('div');host.style.cssText=`position:fixed;left:-20000px;top:0;width:${W}px;background:#fff`;host.innerHTML=html;document.body.appendChild(host);
+  try{const inv=host.firstElementChild;inv.style.border='0';inv.style.borderRadius='0';inv.style.width=W+'px';inv.style.maxWidth='none';const H=Math.ceil(inv.getBoundingClientRect().height)+4;
+    const rules=[...document.styleSheets].flatMap(s=>{try{return[...s.cssRules]}catch(e){return[]}}).filter(r=>r.selectorText&&/\.inv/.test(r.selectorText)).map(r=>r.cssText).join('');
+    const css='*{box-sizing:border-box}.inv{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}'+rules+'.inv .tw table{min-width:0!important}';
+    const xml=new XMLSerializer().serializeToString(inv);
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${W}px;background:#fff"><style>${css.replace(/</g,'')}</style>${xml}</div></foreignObject></svg>`;
+    const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+    const sc=2.5,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.scale(sc,sc);cx.drawImage(img,0,0);
+    return{blob:await new Promise(r=>cv.toBlob(r,type||'image/png',.95)),w:cv.width,h:cv.height}}finally{host.remove()}}
+/* one A4 page PDF holding a JPEG */
+async function pdfFromJpeg(jpg,wPx,hPx){const B=new Uint8Array(await jpg.arrayBuffer());const PW=595.28,PH=841.89,M=30;let w=PW-2*M,h=hPx*w/wPx;if(h>PH-2*M){h=PH-2*M;w=wPx*h/hPx}
+  const x=(PW-w)/2,y=PH-M-h,f=n=>n.toFixed(2);const enc=new TextEncoder();const parts=[];let len=0;const off=[];const push=d=>{const u=typeof d==='string'?enc.encode(d):d;parts.push(u);len+=u.length};
+  const cs=`q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(y)} cm /Im1 Do Q`;
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[\u0080-ÿ]/g,'')+'\n');
+  const obj=(n,body)=>{off[n]=len;push(`${n} 0 obj\n`);for(const b of[].concat(body))push(b);push('\nendobj\n')};
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(PW)} ${f(PH)}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4,[`<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${B.length} >>\nstream\n`,B,'\nendstream']);
+  obj(5,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+  const xr=len;push(`xref\n0 6\n0000000000 65535 f \n${[1,2,3,4,5].map(n=>String(off[n]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'})}
+async function saveOrShare(blob,name,title){const file=new File([blob],name,{type:blob.type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);flash('✓ '+esc(name)+' downloaded.')}
 /* draw the invoice as a picture (PNG) to share on WhatsApp or anywhere */
 async function invPNG(b,thermal){const W=thermal?340:780;const host=document.createElement('div');host.style.cssText=`position:fixed;left:-20000px;top:0;width:${W}px;background:#fff`;host.innerHTML=invHTML(b,thermal);document.body.appendChild(host);
   try{const inv=host.firstElementChild;inv.style.border='0';inv.style.borderRadius='0';inv.style.width=W+'px';inv.style.maxWidth='none';const H=Math.ceil(inv.getBoundingClientRect().height)+4;
@@ -1150,9 +1176,9 @@ function viewItem(id){const ph=isPh();const isNew=id==='new';const it=isNew?{id:
 let addLineAfter=null;
 
 /* ---------- due / parties ---------- */
-function viewParties(tab){tab=tab==='sup'?'sup':'cust';
+function viewParties(tab){if(tab==='disc')return viewDiscStmt();tab=tab==='sup'?'sup':'cust';
   $('#view').innerHTML=`<div class="row"><h2 class="sp">Parties</h2><a class="btn sm" href="#perf">📈 Customer performance</a></div>
-   <div class="chips"><a class="chip ${tab==='cust'?'on':''}" href="#parties" style="display:flex;align-items:center;text-decoration:none">Customers (due)</a><a class="chip ${tab==='sup'?'on':''}" href="#parties/sup" style="display:flex;align-items:center;text-decoration:none">Suppliers (party payment)</a></div>
+   <div class="chips"><a class="chip ${tab==='cust'?'on':''}" href="#parties" style="display:flex;align-items:center;text-decoration:none">Customers (due)</a><a class="chip ${tab==='sup'?'on':''}" href="#parties/sup" style="display:flex;align-items:center;text-decoration:none">Suppliers (party payment)</a><a class="chip" href="#parties/disc" style="display:flex;align-items:center;text-decoration:none">🧾 Discount statement</a></div>
    <input class="in" id="pq" type="search" placeholder="Search ${tab==='sup'?'supplier':'customer'}" value="${esc(st.pq)}"><section class="card" id="pl"></section>
    <details class="card" ${tab==='sup'&&!DB.sups.length?'open':''}><summary style="font-weight:800;cursor:pointer">+ Add a ${tab==='sup'?'supplier / distributor':'customer'}</summary><form id="pf" class="grid g2" style="margin-top:12px"><label class="f">Name<input class="in" id="pn" required></label><label class="f">Mobile<input class="in" id="pp" inputmode="tel"></label><button class="btn pri">Add ${tab==='sup'?'supplier':'customer'}</button></form></details><div id="pch"></div>`;
   const ym=today().slice(0,7);
@@ -1232,6 +1258,33 @@ function viewBuyers(){st.bw1=st.bw1||'';st.bw2=st.bw2||'';
       (R.length?`<div class="list">${R.map(g=>row(g,g.k==='walkin'?'#bills':'#party/'+g.k,`${g.inv.size} time${g.inv.size===1?'':'s'} · last ${dl(g.last)}`)).join('')}</div>`:'<p class="empty">Nobody has bought this medicine yet.</p>');
     $$('[data-bwm]').forEach(b=>b.onclick=()=>{st.bwM=b.dataset.bwm;d2()})};
   $('#bw1').oninput=e=>{st.bw1=e.target.value;d1()};$('#bw2').oninput=e=>{st.bw2=e.target.value;d2()};d1();d2()}
+/* ---------- discount statement for a customer: MRP value, sales value, discount, % ---------- */
+function discStmt(c){const B=DB.bills.filter(b=>b.cust&&b.cust.id===c.id).sort((a,b)=>a.date.localeCompare(b.date));const t=today();
+  const sales=r2(B.reduce((s,b)=>s+b.total,0)),disc=r2(B.reduce((s,b)=>s+discEff(b),0)),mrp=r2(sales+disc),pct=mrp>0?r2(disc/mrp*100):0;return{B,from:B.length?B[0].date:'',to:t,sales,disc,mrp,pct}}
+function discHTML(c){const S=DB.shop,P=PS(),D=discStmt(c);const two=v=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return`<div class="inv"><div class="hd"><div><h1>${rodOn()?rodInline():''}${esc(S.name||'My Shop')}${rodOn()?rodInline():''}</h1>${P.addr&&S.addr?`<div>${esc(S.addr)}</div>`:''}${S.phone?`<div>Ph: ${esc(S.phone)}</div>`:''}</div><div style="text-align:right"><div>Date: ${dl(D.to)}</div></div></div>
+   <div class="ds-t">DISCOUNT STATEMENT</div>
+   <div class="ds-k"><span>Customer</span><b>${esc(c.name)}${c.phone?' · '+esc(c.phone):''}</b><span>Period</span><b>${D.from?dl(D.from):'—'} to ${dl(D.to)}</b><span>Invoices</span><b>${D.B.length}</b></div>
+   <table class="ds"><tbody><tr><td>Total MRP value</td><td class="r">₹ ${two(D.mrp)}</td></tr><tr><td>Sales value (you paid)</td><td class="r">₹ ${two(D.sales)}</td></tr>
+    <tr class="g"><td>Total discount given (${D.pct}%)</td><td class="r">₹ ${two(D.disc)}</td></tr></tbody></table>
+   <div class="ds-n">Total discount = Total MRP value − Sales value. Discount % = discount ÷ MRP value × 100.</div>
+   <div class="ft">${esc(S.footer||'Thank you! Please visit again.')}</div></div>`}
+function viewDiscStmt(){st.dsq=st.dsq||'';
+  $('#view').innerHTML=`<div class="row"><h2 class="sp">Parties</h2><a class="btn sm" href="#perf">📈 Customer performance</a></div>
+   <div class="chips"><a class="chip" href="#parties" style="display:flex;align-items:center;text-decoration:none">Customers (due)</a><a class="chip" href="#parties/sup" style="display:flex;align-items:center;text-decoration:none">Suppliers (party payment)</a><a class="chip on" href="#parties/disc" style="display:flex;align-items:center;text-decoration:none">🧾 Discount statement</a></div>
+   <section class="card stack"><h3 style="margin:0">Discount statement for a customer</h3><p class="note" style="margin:0">Shows the total discount you have given from their first purchase until today, to print or send as a PDF.</p>
+    <input class="in" id="dsq" type="search" placeholder="Type customer name" value="${esc(st.dsq)}" autocomplete="off"><div id="dsl"></div></section><div id="dsv"></div>`;
+  const draw=()=>{const q=st.dsq.trim().toLowerCase();const L=q?DB.custs.filter(c=>c.name.toLowerCase().includes(q)||(c.phone||'').includes(q)).sort((a,b)=>a.name.localeCompare(b.name)):[];
+    if(L.length===1)st.dsc=L[0].id;
+    $('#dsl').innerHTML=!q?'':L.length?`<div class="list">${L.slice(0,12).map(c=>{const D=discStmt(c);return`<a class="li ${st.dsc===c.id?'on':''}" href="#" data-dsc="${c.id}" style="${st.dsc===c.id?'outline:2px solid var(--acc);outline-offset:-2px':''}"><span class="t"><b>${esc(c.name)}</b><small>${D.B.length} invoice${D.B.length===1?'':'s'}${D.from?' · since '+dl(D.from):''}</small></span><span class="a" style="color:#b45309">${inr(D.disc)}<br><small class="note">discount</small></span></a>`}).join('')}</div>`:'<p class="empty">No customer with that name.</p>';
+    $$('[data-dsc]').forEach(a=>a.onclick=e=>{e.preventDefault();st.dsc=a.dataset.dsc;draw()});
+    const c=q&&st.dsc&&L.some(x=>x.id===st.dsc)?custById(st.dsc):null;
+    $('#dsv').innerHTML=c?`<section class="card stack"><div class="row"><button class="btn pri" id="dsP" style="min-height:48px">${PICON} Print</button><button class="btn pri" id="dsF" style="min-height:48px">📄 PDF</button></div>${discHTML(c)}
+      ${discStmt(c).disc<0.005?'<p class="note" style="margin:0">No discount is recorded for this customer yet. For imported invoices you can set their discount % on the customer’s page.</p>':''}</section>`:'';
+    if(c){$('#dsP').onclick=()=>doPrint(discHTML(c),false);
+      $('#dsF').onclick=async()=>{const btn=$('#dsF');btn.disabled=true;btn.textContent='Making PDF…';try{const pic=await htmlPic(discHTML(c),700,'image/jpeg');const pdf=await pdfFromJpeg(pic.blob,pic.w,pic.h);
+        await saveOrShare(pdf,('Discount-statement-'+c.name).replace(/[^\w-]+/g,'-')+'.pdf','Discount statement · '+c.name)}catch(e){flash('Could not make the PDF here. Use Print → Save as PDF instead.',1)}finally{btn.disabled=false;btn.textContent='📄 PDF'}}}};
+  $('#dsq').oninput=e=>{st.dsq=e.target.value;draw()};draw()}
 function viewSup(id){const c=supById(id);if(!c){location.hash='#parties/sup';return}
   const P0=DB.spays.filter(p=>p.sup===id).sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);const ms=[...new Set([today().slice(0,7),...P0.map(p=>p.date.slice(0,7))])].sort().reverse();
   if(st.sym!=='all'&&(!st.sym||!ms.includes(st.sym)))st.sym=today().slice(0,7);const ym=st.sym;const P=ym==='all'?P0:P0.filter(p=>p.date.startsWith(ym));
