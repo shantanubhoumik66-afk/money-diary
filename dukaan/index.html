@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.85">
+<meta name="app-version" content="2026.11.30.86">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +39,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:70
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .kpi small{display:block;margin-top:2px}
-.nkp .kpi.nk span,.nkp .kpi.nk b,.nkp .kpi.nk small{color:var(--k)!important}.nkp .kpi.nk span{font-weight:800}.nkp .kpi.nk b{text-shadow:0 0 10px color-mix(in srgb,var(--k) 35%,transparent)}.nkp .kpi.nk{background:color-mix(in srgb,var(--k) 7%,var(--card));border-color:color-mix(in srgb,var(--k) 30%,var(--line))}
+.nkp .kpi.nk span,.nkp .kpi.nk b,.nkp .kpi.nk small{color:var(--k)!important}.nkp .kpi.nk span{font-weight:800}.nkp .kpi.nk b{text-shadow:0 0 10px color-mix(in srgb,var(--k) 35%,transparent)}
 .cmpw>summary::-webkit-details-marker{display:none}.cmpw>summary{cursor:pointer}
 .kpi span{display:block;font-size:12.5px;font-weight:700;color:var(--muted)}.kpi b{display:block;font-size:22px;font-weight:800;margin-top:2px}
 .hero{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border:0}.hero span{color:#d5fbf4}
@@ -1050,7 +1050,7 @@ function viewBills(sub){if(sub==='import')return viewInvImport();const t=today()
       return`<h3 style="margin:0 0 8px">${ymL(rym)} sales report</h3><div class="grid g2 nkp" style="gap:8px;margin-bottom:10px"><div class="kpi nk" style="--k:#00c853"><span>Total sales</span><b>${inr(sum)}</b></div><div class="kpi nk" style="--k:#00b8d4"><span>Received</span><b>${inr(rc)}</b>${py?`<small>incl. ${inr(py)} due / deposit payments</small>`:''}</div><div class="kpi nk" style="--k:#ff9100"><span>Cash</span><b>${inr(cash)}</b></div><div class="kpi nk" style="--k:#2979ff"><span>Online (UPI, card, bank)</span><b>${inr(rc-cash)}</b></div><a class="kpi nk" href="#" id="dueK" style="text-decoration:none;--k:#ff1744"><span>Due still pending ${N.due>0.005?'▾':''}</span><b>${inr(N.due)}</b>${later>0.5?`<small>${inr(later)} of the due was paid later</small>`:''}</a><div class="kpi nk" style="--k:#d500f9"><span>Discount given</span><b>${inr(disc)}</b></div>
       <a class="kpi nk" href="#parties/sup" style="text-decoration:none;--k:#ff3d71"><span>Party payment (suppliers)</span><b>${inr(N.party)}</b></a>
       ${(()=>{const ch=r2(rc-(N.due+N.party));return`<div class="kpi nk" style="--k:#c6a700"><span>Cash in hand</span><b>${inr(ch)}</b><small>${inr(rc)} − (${inr(N.due)} + ${inr(N.party)})</small></div>`})()}
-      <div class="kpi nk" style="--k:${N.nett>=0?'#00bfa5':'#ff1744'};border:2px solid var(--k);grid-column:1/-1"><span>Profit</span><b style="font-size:24px">${inr(N.nett)}</b></div></div>
+      <div class="kpi nk" style="--k:${N.nett>=0?'#00bfa5':'#ff1744'};grid-column:1/-1"><span>Profit</span><b style="font-size:24px">${inr(N.nett)}</b></div></div>
       <div id="dueL" hidden style="margin:-2px 0 12px"><h3 style="margin:0 0 4px">Due still pending from ${ymL(rym)}</h3>${(()=>{const D=dueByCust(rym);return D.length?`<div class="list">${D.map(x=>`<a class="li" href="${x.id==='walkin'?'#bills':'#party/'+x.id}"><span class="t"><b>${esc(x.name)}</b><small>${x.n} invoice${x.n===1?'':'s'} in ${ymL(rym)}</small></span><span class="a red">${inr(x.due)}</span></a>`).join('')}</div>`:'<p class="empty">Nobody owes money from this month.</p>'})()}</div>
       <p class="note" style="margin:-4px 0 10px">Profit = Total sales ${inr(N.sales)} − Party payment ${inr(N.party)} − Due still pending ${inr(N.due)}. When a customer pays an old due, it is added back to the profit of the month of that sale.</p>`})():'';
     $('#bl').innerHTML=L.length?`${rep}<p class="note" style="margin:0 0 4px">${L.length} invoice${L.length===1?'':'s'} · total <b style="color:var(--ink)">${inr(sum)}</b></p><div class="list">${L.map(billLi).join('')}</div>`:'<p class="empty">No sale invoices here.</p>';
