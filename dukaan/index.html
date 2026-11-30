@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.73">
+<meta name="app-version" content="2026.11.30.74">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -226,6 +226,11 @@ const discOf=b=>r2((b.lines||[]).reduce((a,l)=>a+Math.max(0,(+l.qty||0)*(+l.rate
 /* imported invoices only have the amount after discount; with a customer discount % the MRP is amount/(1-d) and discount = MRP - amount */
 const discEst=b=>{if(!b.imp||discOf(b)>0.005||!b.cust)return 0;const c=custById(b.cust.id);const d=c?+c.dpct||0:0;return d>0&&d<100?r2(b.total*d/(100-d)):0};
 const discEff=b=>discOf(b)||discEst(b);
+function dueByCust(ym){const R={};const add=(id,name,v)=>{const x=R[id]||(R[id]={id,name,due:0,n:0});x.due+=v;x.n++};const byC={};
+  for(const b of DB.bills){const o=b.total-b.paid;if(o<=0.005)continue;if(b.cust)(byC[b.cust.id]||(byC[b.cust.id]=[])).push([b,o]);else if(b.date.startsWith(ym))add('walkin','Walk-in customers',o)}
+  for(const cid in byC){let pool=DB.pays.filter(p=>p.cust===cid).reduce((s,p)=>s+p.amt,0);
+    for(const[b,o]of byC[cid].sort((x,y)=>x[0].date.localeCompare(y[0].date)||x[0].n-y[0].n)){const use=Math.min(pool,o);pool-=use;if(o-use>0.005&&b.date.startsWith(ym)){const c=custById(cid);add(cid,c?c.name:b.cust.name,o-use)}}}
+  return Object.values(R).map(x=>({...x,due:r2(x.due)})).sort((a,b)=>b.due-a.due)}
 function nettByMonth(){const M={};const g=ym=>M[ym]||(M[ym]={sales:0,party:0,due:0,nett:0});
   for(const b of DB.bills)g(b.date.slice(0,7)).sales+=b.total;
   for(const p of DB.spays)g(p.date.slice(0,7)).party+=p.amt;
@@ -1023,11 +1028,13 @@ function viewBills(sub){if(sub==='import')return viewInvImport();const t=today()
    <section class="card" id="bl"></section>${invImpCard()}`;$('#bImpF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)invImpFile(f)};bindInvImpCard();
   const draw=()=>{const q=st.bq.trim().toLowerCase();const L=DB.bills.filter(b=>(st.bf==='all'||(st.bf==='mon'?b.date.startsWith(st.bm||'-'):st.bf==='range'&&st.br?b.date>=st.br.from&&b.date<=st.br.to:st.bf==='today'?b.date===t:b.date.startsWith(t.slice(0,7))))&&(!q||b.no.toLowerCase().includes(q)||(b.cust?.name||'').toLowerCase().includes(q)||b.lines.some(l=>l.name.toLowerCase().includes(q)))).sort((a,b)=>b.date.localeCompare(a.date)||b.n-a.n);
     const sum=L.reduce((s,b)=>s+b.total,0);const rym=st.bf==='mon'?st.bm:st.bf==='month'?t.slice(0,7):'';const rep=rym&&!q?(()=>{const N=nettByMonth()[rym]||{sales:0,party:0,due:0,nett:0};const later=r2(Math.max(0,sum-L.reduce((s,b)=>s+Math.min(b.paid||0,b.total),0)-N.due));const rc=L.reduce((s,b)=>s+Math.min(b.paid||0,b.total),0),cash=L.filter(b=>b.mode==='Cash').reduce((s,b)=>s+Math.min(b.paid||0,b.total),0),disc=L.reduce((s,b)=>s+discEff(b),0);
-      return`<h3 style="margin:0 0 8px">${ymL(rym)} sales report</h3><div class="grid g2" style="gap:8px;margin-bottom:10px"><div class="kpi"><span>Total sales</span><b>${inr(sum)}</b></div><div class="kpi"><span>Received</span><b>${inr(rc)}</b></div><div class="kpi"><span>Cash</span><b>${inr(cash)}</b></div><div class="kpi"><span>Online (UPI, card, bank)</span><b>${inr(rc-cash)}</b></div><div class="kpi"><span>Due still pending</span><b class="red">${inr(N.due)}</b>${later>0.5?`<small class="note">${inr(later)} of the due was paid later</small>`:''}</div><div class="kpi"><span>Discount given</span><b>${inr(disc)}</b></div>
+      return`<h3 style="margin:0 0 8px">${ymL(rym)} sales report</h3><div class="grid g2" style="gap:8px;margin-bottom:10px"><div class="kpi"><span>Total sales</span><b>${inr(sum)}</b></div><div class="kpi"><span>Received</span><b>${inr(rc)}</b></div><div class="kpi"><span>Cash</span><b>${inr(cash)}</b></div><div class="kpi"><span>Online (UPI, card, bank)</span><b>${inr(rc-cash)}</b></div><a class="kpi" href="#" id="dueK" style="text-decoration:none;color:inherit"><span>Due still pending ${N.due>0.005?'▾':''}</span><b class="red">${inr(N.due)}</b>${later>0.5?`<small class="note">${inr(later)} of the due was paid later</small>`:''}</a><div class="kpi"><span>Discount given</span><b>${inr(disc)}</b></div>
       <a class="kpi" href="#parties/sup" style="text-decoration:none;color:inherit"><span>Party payment (suppliers)</span><b class="red">${inr(N.party)}</b></a>
       <div class="kpi" style="border:2px solid ${N.nett>=0?'var(--acc)':'var(--red,#c62839)'}"><span>Profit</span><b class="${N.nett>=0?'grn':'red'}" style="font-size:22px">${inr(N.nett)}</b></div></div>
+      <div id="dueL" hidden style="margin:-2px 0 12px"><h3 style="margin:0 0 4px">Due still pending from ${ymL(rym)}</h3>${(()=>{const D=dueByCust(rym);return D.length?`<div class="list">${D.map(x=>`<a class="li" href="${x.id==='walkin'?'#bills':'#party/'+x.id}"><span class="t"><b>${esc(x.name)}</b><small>${x.n} invoice${x.n===1?'':'s'} in ${ymL(rym)}</small></span><span class="a red">${inr(x.due)}</span></a>`).join('')}</div>`:'<p class="empty">Nobody owes money from this month.</p>'})()}</div>
       <p class="note" style="margin:-4px 0 10px">Profit = Total sales ${inr(N.sales)} − Party payment ${inr(N.party)} − Due still pending ${inr(N.due)}. When a customer pays an old due, it is added back to the profit of the month of that sale.</p>`})():'';
-    $('#bl').innerHTML=L.length?`${rep}<p class="note" style="margin:0 0 4px">${L.length} invoice${L.length===1?'':'s'} · total <b style="color:var(--ink)">${inr(sum)}</b></p><div class="list">${L.map(billLi).join('')}</div>`:'<p class="empty">No sale invoices here.</p>'};
+    $('#bl').innerHTML=L.length?`${rep}<p class="note" style="margin:0 0 4px">${L.length} invoice${L.length===1?'':'s'} · total <b style="color:var(--ink)">${inr(sum)}</b></p><div class="list">${L.map(billLi).join('')}</div>`:'<p class="empty">No sale invoices here.</p>';
+    if($('#dueK'))$('#dueK').onclick=e=>{e.preventDefault();const d=$('#dueL');d.hidden=!d.hidden;if(!d.hidden)d.scrollIntoView({behavior:'smooth',block:'nearest'})}};
   $('#bq').oninput=e=>{st.bq=e.target.value;draw()};$$('[data-bf]').forEach(b=>b.onclick=()=>{st.bf=b.dataset.bf;viewBills()});$('#bmon').onchange=e=>{if(!e.target.value)return;st.bf='mon';st.bm=e.target.value;viewBills()};draw()}
 
 /* ---------- stock ---------- */
