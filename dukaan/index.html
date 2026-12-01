@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.11.30.89">
+<meta name="app-version" content="2026.12.01.90">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -720,23 +720,31 @@ function drawRes(q){const R=searchItems(q),el=$('#ires');
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.add){addLine(itemById(b.dataset.add));$('#iq').value='';el.innerHTML='';$('#iq').focus()}
     if(b.dataset.newitem){st.newName=q.trim();location.hash='#item/new'}}}
-function addLine(it){const D=st.draft;const ex=D.lines.find(l=>l.itemId===it.id);
-  if(ex&&!isPh()){ex.qty=(+ex.qty||0)+1;drawLines();drawPay();return}
+function addLine(it){const D=st.draft;const exI=D.lines.findIndex(l=>l.itemId===it.id);
+  if(exI>=0&&!isPh()){const ex=D.lines.splice(exI,1)[0];ex.open=true;D.lines.unshift(ex);drawLines();drawPay();focusQty();return}
   const gb=goodBatches(it)[0]||it.batches[0];
-  D.lines.push({itemId:it.id,name:it.name,hsn:it.hsn||'',batchId:gb?gb.id:'',batch:gb?gb.b||'':'',exp:gb?gb.exp||'':'',qty:1,rate:it.price,disc:0,gst:0,unit:it.unit||''});drawLines();drawPay()}
+  D.lines.unshift({itemId:it.id,name:it.name,hsn:it.hsn||'',batchId:gb?gb.id:'',batch:gb?gb.b||'':'',exp:gb?gb.exp||'':'',qty:'',rate:it.price,disc:0,gst:0,unit:it.unit||'',open:true});drawLines();drawPay();focusQty()}
+function focusQty(){setTimeout(()=>{const q=document.querySelector('#lines .bl[data-i="0"] [data-k="qty"]');if(q){q.focus();q.select&&q.select()}},30)}
 function drawLines(){const D=st.draft,ph=isPh(),el=$('#lines');
   const own={};if(D.editId){const eb=DB.bills.find(x=>x.id===D.editId);if(eb)for(const l of eb.lines){const k=l.itemId+'|'+l.batchId;own[k]=(own[k]||0)+l.qty}}
   if(!D.lines.length){el.innerHTML='<p class="empty" style="padding:12px">Search above and tap an item to add it to the invoice.</p>';return}
   el.innerHTML=D.lines.map((l,i)=>{const it=itemById(l.itemId);const amt=num(l.qty)*num(l.rate);const bt=it?it.batches:[];const b=bt.find(x=>x.id===l.batchId);const left=(b?qB(it,b):it?qtyOf(it):0)+(own[l.itemId+'|'+l.batchId]||0);const warn=num(l.qty)>left;const m=monthsLeft(l.exp);
-   return`<div class="bl" data-i="${i}"><div class="top"><b>${esc(l.name)}</b><span style="font-weight:800">${inr(amt)}</span><button type="button" class="x" data-del="${i}" aria-label="Remove ${esc(l.name)}">✕</button></div>
+   if(!l.open&&num(l.qty)>0)return`<div class="bl done" data-i="${i}"><div class="top"><b>${esc(l.name)}<br><small class="note" style="font-weight:600">${r2(num(l.qty))} × MRP ${inr(num(l.rate))}${ph&&l.batch?' · Batch '+esc(l.batch):''}</small></b><span style="font-weight:800">${inr(amt)}</span><button type="button" class="btn sm" data-ed="${i}" aria-label="Change ${esc(l.name)}">✎</button><button type="button" class="x" data-del="${i}" aria-label="Remove ${esc(l.name)}">✕</button></div>${warn?`<span class="pill p-amb">Only ${left} in stock</span>`:''}</div>`;
+   return`<div class="bl" data-i="${i}" style="border:2px solid var(--acc)"><div class="top"><b>${esc(l.name)}</b><span style="font-weight:800">${inr(amt)}</span><button type="button" class="x" data-del="${i}" aria-label="Remove ${esc(l.name)}">✕</button></div>
    ${ph&&bt.length?`<select class="in" data-k="batchId" style="min-height:38px">${bt.map(x=>`<option value="${x.id}" ${x.id===l.batchId?'selected':''}>Batch ${esc(x.b||'-')} · Exp ${expL(x.exp)||'-'} · ${qB(it,x)+(own[it.id+'|'+x.id]||0)} left${monthsLeft(x.exp)<0?' · EXPIRED':''}</option>`).join('')}</select>`:''}
-   <div class="nums" style="grid-template-columns:repeat(2,1fr)"><label>Qty<input class="in" data-k="qty" inputmode="decimal" value="${l.qty}"></label><label>MRP ₹<input class="in" data-k="rate" inputmode="decimal" value="${l.rate}"></label></div>
-   ${warn?`<span class="pill p-amb">Only ${left} in stock</span>`:''}${ph&&l.exp&&m<0?' <span class="pill p-red">This batch is expired</span>':''}</div>`}).join('');
+   <div class="nums" style="grid-template-columns:repeat(2,1fr)"><label>Qty<input class="in" data-k="qty" inputmode="decimal" value="${l.qty===''||l.qty==null?'':l.qty}" placeholder="0"></label><label>MRP ₹<input class="in" data-k="rate" inputmode="decimal" value="${l.rate}"></label></div>
+   ${warn?`<span class="pill p-amb">Only ${left} in stock</span>`:''}${ph&&l.exp&&m<0?' <span class="pill p-red">This batch is expired</span>':''}
+   <button type="button" class="btn pri" data-sv="${i}" style="min-height:44px">✓ Save item</button></div>`}).join('')+(D.lines.some(l=>l.open||!(num(l.qty)>0))?'':'<button type="button" class="btn" id="addMore" style="min-height:44px">+ Add new item</button>');
   el.oninput=el.onchange=e=>{const k=e.target.dataset.k;if(!k)return;if(e.type==='change'&&e.target.tagName!=='SELECT')return;const i=+e.target.closest('.bl').dataset.i,l=D.lines[i];
     if(k==='batchId'){const it=itemById(l.itemId),b=it.batches.find(x=>x.id===e.target.value);l.batchId=b.id;l.batch=b.b||'';l.exp=b.exp||'';drawLines();drawPay();return}
     l[k]=k==='gst'?+e.target.value:e.target.value;e.target.closest('.bl').querySelector('.top span').textContent=inr(num(l.qty)*num(l.rate));drawPay()};
-  el.onclick=e=>{const d=e.target.dataset.del;if(d!==undefined){D.lines.splice(+d,1);drawLines();drawPay()}}}
-function cleanLines(){const dp=num(st.draft.disc);return st.draft.lines.map(l=>({...l,qty:num(l.qty),rate:num(l.rate),disc:dp})).filter(l=>l.qty>0)}
+  el.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset.del;if(d!==undefined){D.lines.splice(+d,1);drawLines();drawPay();return}
+    if(t.dataset.ed!==undefined){const l=D.lines.splice(+t.dataset.ed,1)[0];l.open=true;D.lines.unshift(l);drawLines();focusQty();return}
+    if(t.dataset.sv!==undefined){const l=D.lines[+t.dataset.sv];if(!(num(l.qty)>0)){flash('Type the quantity first.',1);focusQty();return}l.open=false;drawLines();drawPay();const q=$('#iq');if(q){q.focus();q.scrollIntoView({block:'center',behavior:'smooth'})}return}
+    if(t.id==='addMore'){const q=$('#iq');if(q){q.focus();q.scrollIntoView({block:'center',behavior:'smooth'})}}};
+  el.onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.k){e.preventDefault();const b=e.target.closest('.bl').querySelector('[data-sv]');if(b)b.click()}}}
+/* on screen the newest item is on top; the invoice itself keeps the order they were added */
+function cleanLines(){const dp=num(st.draft.disc);return st.draft.lines.map(({open,...l})=>({...l,qty:num(l.qty),rate:num(l.rate),disc:dp})).filter(l=>l.qty>0).reverse()}
 function payMsg(rest,name){return rest>0.5?`<span class="pill p-red">Due ${inr(rest)}</span> will stay on ${esc(name||'the customer')}'s account`:rest<-0.5?(custByName(name)?`<span class="pill p-grn">Deposit ${inr(-rest)}</span> will be kept on ${esc(name)}'s account`:`Return change: <b>${inr(-rest)}</b>`):'<span class="pill p-grn">Fully paid</span>'}
 function payCalc(){const D=st.draft,L=cleanLines(),t=billCalc(L,D.ro),pDue=num(D.pdue),pDep=num(D.pdep);const nett=r2(t.total+pDue-pDep);
   return{D,L,t,pDue,pDep,acct:draftPrev(),nett,dp:num(D.disc),recv:D.paid===''?Math.max(0,nett):num(D.paid)}}
@@ -890,7 +898,7 @@ function viewInv(id){const b=DB.bills.find(x=>x.id===id);if(!b){location.hash='#
       if(R<=0)M='Due';else if(M==='Due')M='Cash';b.date=D;b.paid=Math.min(R,b.total);b.recv=R;b.mode=M;
       for(const p of DB.pays.filter(p=>p.bill===b.id&&p.kind!=='adj'))gone('pays',p.id);
       if(R-b.total>0.005&&b.cust)DB.pays.push({id:uid(),cust:b.cust.id,bill:b.id,date:D,amt:r2(R-b.total),mode:M,note:'Extra paid with invoice '+b.no+' (kept as deposit)',t:Date.now()});b.t=Math.max(Date.now(),(b.t||0)+1);await persist();render();flash('✓ Invoice '+esc(b.no)+' saved.')}}
-  if($('#edB'))$('#edB').onclick=()=>{const dp=b.disc!=null?b.disc:(b.lines[0]&&b.lines[0].disc)||0;st.draft={editId:b.id,date:b.date,cust:{name:b.cust?b.cust.name:'',phone:b.cust?b.cust.phone||'':''},lines:b.lines.map(l=>({...l})),disc:String(dp||0),paid:String(b.recv!=null?b.recv:b.paid),mode:b.mode==='Udhaar'?'Due':b.mode,ro:b.ro==null?'':String(b.ro),pdue:b.prevDue?String(b.prevDue):'',pdep:b.prevDep?String(b.prevDep):''};location.hash='#new'};
+  if($('#edB'))$('#edB').onclick=()=>{const dp=b.disc!=null?b.disc:(b.lines[0]&&b.lines[0].disc)||0;st.draft={editId:b.id,date:b.date,cust:{name:b.cust?b.cust.name:'',phone:b.cust?b.cust.phone||'':''},lines:b.lines.map(l=>({...l,open:false})).reverse(),disc:String(dp||0),paid:String(b.recv!=null?b.recv:b.paid),mode:b.mode==='Udhaar'?'Due':b.mode,ro:b.ro==null?'':String(b.ro),pdue:b.prevDue?String(b.prevDue):'',pdep:b.prevDep?String(b.prevDep):''};location.hash='#new'};
   twoTap($('#delB'),'Tap again to delete',async()=>{gone('bills',b.id);for(const p of DB.pays.filter(p=>p.bill===b.id))gone('pays',p.id);await persist();location.hash='#bills';setTimeout(()=>flash('Sale invoice '+esc(b.no)+(b.imp?' deleted.':' deleted and stock restored.')),50)})}
 /* ---------- import old sale invoices (totals only) from Excel / CSV ---------- */
 const IMPB=[['date','Date',/date|^dt$/i],['paid','Paid amount (optional)',/paid|received|recd|receipt|payment\s*amount|amount\s*paid/i],['pay','Payable amount',/payable|net\s*amount|nett|final|after\s*disc|to\s*pay/i],['due','Due amount',/due|balance|pending|udh?aa?r|credit|outstanding/i],
