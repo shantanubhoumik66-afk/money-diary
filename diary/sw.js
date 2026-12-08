@@ -1,7 +1,7 @@
 /* Money Diary service worker: makes the app installable and work offline.
    It never touches your data and never caches GitHub sync requests. */
-const V = 'mdshare-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
+const V = 'mdshare-v2';
+const SHELL = ['./', './index.html', './bb.webmanifest', './icons/bb-icon-192.png', './icons/bb-icon-512.png', './icons/bb-maskable-512.png', './icons/bb-apple-touch-icon.png', './icons/bb-favicon-32.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
