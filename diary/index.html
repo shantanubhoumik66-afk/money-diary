@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Budget Book</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.12.08.95">
+<meta name="app-version" content="bb-2026.12.08.1">
 <meta name="theme-color" content="#064e3b">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -1036,7 +1036,7 @@ function licToday(){const t=todayISO();let seen='';try{seen=localStorage.getItem
 async function licVerify(code){try{const[a,b]=String(code||'').trim().split('.');if(!a||!b)return null;const pl=new TextDecoder().decode(ub64u(a));const[tag,dev,exp,name]=pl.split('|');if(tag!=='BB1'||!/^\d{8}$/.test(exp))return null;
   const key=await crypto.subtle.importKey('jwk',LIC_PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,ub64u(b),new TextEncoder().encode(pl)))return null;
   return{dev,exp:exp.slice(0,4)+'-'+exp.slice(4,6)+'-'+exp.slice(6,8),name:name||''}}catch(e){return null}}
-async function licCheck(){if(!SHARE)return LIC={ok:true};const dev=licDev();let code='';try{code=localStorage.getItem('bb.lic')||''}catch(e){}
+async function licCheck(){if(!SHARE)return LIC={ok:true};try{if(localStorage.getItem('bb.ownerkey'))return LIC={ok:true,owner:true,exp:'',left:9999}}catch(e){}const dev=licDev();let code='';try{code=localStorage.getItem('bb.lic')||''}catch(e){}
   const v=code?await licVerify(code):null;if(!v)return LIC={ok:false,exp:'',why:code?'bad':'new'};if(v.dev!==dev)return LIC={ok:false,exp:'',why:'dev'};
   const t=licToday();return LIC={ok:t<=v.exp,exp:v.exp,name:v.name,why:t<=v.exp?'':'expired',left:Math.round((new Date(v.exp+'T00:00')-new Date(t+'T00:00'))/864e5)}}
 async function licActivate(code){const v=await licVerify(code);if(!v)return'This code is not valid. Please copy the whole code or tap the link you received.';if(v.dev!==licDev())return'This code was made for a different phone. Send your device code '+licDev()+' to the seller to get your own code.';
@@ -1056,7 +1056,7 @@ function viewPay(){const dev=licDev();const L=LIC;const ren=L.why==='renew',exp=
    <div style="margin:14px 0 6px" class="note">Your device code</div><div style="font-size:28px;font-weight:900;letter-spacing:.18em;font-family:ui-monospace,Menlo,monospace">${dev}</div>
    <div class="acts" style="justify-content:center;margin-top:8px"><button class="btn" type="button" id="pyCopy">Copy code</button><button class="btn pri" type="button" id="pyShare">Send code</button></div>
    <form id="pyF" style="display:flex;gap:8px;margin-top:16px"><input class="in" id="pyC" placeholder="Paste activation code" autocomplete="off" style="flex:1;min-width:0"><button class="btn pri" type="submit">Activate</button></form>
-   <p id="pyM" class="note" style="min-height:1.2em;margin:8px 0 0"></p>${ren?'<button class="btn" type="button" id="pyBack" style="margin-top:6px">← Back to my book</button>':''}</section>`;
+   <p id="pyM" class="note" style="min-height:1.2em;margin:8px 0 0"></p>${ren?'<button class="btn" type="button" id="pyBack" style="margin-top:6px">← Back to my book</button>':''}<p style="margin:18px 0 0;font-size:11px;opacity:.45"><a href="#owner" style="color:inherit">Owner</a></p></section>`;
   if($('#pyBack'))$('#pyBack').onclick=()=>{licCheck().then(render)};
   const msg=`I paid ₹${LIC_PRICE} for Budget Book (1 year). My device code: ${dev}`;
   $('#pyCopy').onclick=async()=>{try{await navigator.clipboard.writeText(dev);$('#pyM').textContent='Device code copied.'}catch(e){$('#pyM').textContent='Your device code is '+dev}};
@@ -1064,6 +1064,35 @@ function viewPay(){const dev=licDev();const L=LIC;const ren=L.why==='renew',exp=
   $('#pyF').onsubmit=async e=>{e.preventDefault();const m=$('#pyM');m.className='note';m.textContent='Checking…';const err=await licActivate($('#pyC').value);if(err){m.className='dnc';m.textContent=err;return}m.className='upc';m.textContent='✓ Activated until '+dl(LIC.exp)+'.';setTimeout(()=>{location.hash='#overview';render()},700)}}
 async function licFromHash(){const m=location.hash.match(/^#act=([A-Za-z0-9_\-.]+)/);if(!m)return false;const err=await licActivate(m[1]);history.replaceState(null,'',location.pathname+'#overview');
   setTimeout(()=>flash(err?err:'✓ Budget Book is active until '+dl(LIC.exp)+'. Thank you!',!!err),300);return true}
+/* ---------- Owner tools (only on the seller's phone, after loading the private licence key file) ---------- */
+const OWN={get key(){try{return JSON.parse(localStorage.getItem('bb.ownerkey')||'null')}catch(e){return null}},get list(){try{return JSON.parse(localStorage.getItem('bb.issued')||'[]')}catch(e){return[]}},
+  save(l){try{localStorage.setItem('bb.issued',JSON.stringify(l))}catch(e){}}};
+const p2=n=>String(n).padStart(2,'0'),plusYr=d=>{const[y,m,dd]=d.split('-').map(Number);const x=new Date(y+1,m-1,dd);return x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate())},
+  yrLess1=d=>{const[y,m,dd]=d.split('-').map(Number);const x=new Date(y+1,m-1,dd);x.setDate(x.getDate()-1);return x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate())};
+const ownNewExp=(prev,t)=>prev&&prev.exp>=t?plusYr(prev.exp):yrLess1(t);
+async function ownSign(dev,exp,name){const key=await crypto.subtle.importKey('jwk',OWN.key,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);const te=new TextEncoder();
+  const pl='BB1|'+dev+'|'+exp.replace(/-/g,'')+'|'+String(name||'').replace(/\|/g,' ').slice(0,40);const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,te.encode(pl)));return b64u(te.encode(pl))+'.'+b64u(sig)}
+function viewOwner(){['#lockBtn','#clearBtn','#moreBtn','#backBtn','#demoBtn','#yearbar','#installBtn'].forEach(x=>{const e=$(x);if(e)e.hidden=true});const nv=$('nav.tabs');if(nv)nv.hidden=true;const fl=$('label[for=file]');if(fl)fl.hidden=true;
+  const K=OWN.key;if(!K){$('#view').innerHTML=`<section class="card" style="max-width:560px;margin:10px auto"><h1 style="margin:0 0 6px;font-size:24px">Owner tools</h1><p>Load your private licence key file (<b>budget-book-licence-key.json</b>) to make activation codes. It stays only on this phone.</p>
+     <label class="btn pri" style="display:inline-flex">Load licence key file<input type="file" id="owK" accept=".json" hidden></label><p id="owM" class="note" style="margin:10px 0 0"></p><p style="margin:14px 0 0"><a href="#overview">← Back</a></p></section>`;
+    $('#owK').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=='budget-book-licence-key'||!o.jwk||!o.jwk.d)throw 0;await crypto.subtle.importKey('jwk',o.jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);localStorage.setItem('bb.ownerkey',JSON.stringify(o.jwk));await licCheck();render()}catch(err){$('#owM').className='dnc';$('#owM').textContent='This is not the Budget Book licence key file.'}};return}
+  const t=licToday(),ALL=OWN.list;const I=[];const sd=new Set();for(const x of[...ALL].sort((a,b)=>b.exp.localeCompare(a.exp)))if(!sd.has(x.dev)){sd.add(x.dev);I.push(x)}I.sort((a,b)=>a.exp.localeCompare(b.exp));const act=I.filter(x=>x.exp>=t).length;
+  $('#view').innerHTML=`<section class="card" style="max-width:640px;margin:10px auto"><div style="display:flex;align-items:center;gap:10px"><h1 style="margin:0;font-size:24px;flex:1">Owner tools</h1><a class="btn sm" href="#overview">← My book</a></div>
+   <p class="note" style="margin:4px 0 12px">${I.length} buyer${I.length===1?'':'s'} · ${act} active · ${ALL.length} payment${ALL.length===1?'':'s'} · ₹${ALL.reduce((s,x)=>s+(+x.amt||0),0).toLocaleString('en-IN')} received</p>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label>Buyer name<input class="in" id="owN" autocomplete="off"></label><label>Device code (8 letters)<input class="in" id="owD" maxlength="8" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800"></label></div>
+   <p class="note" id="owI" style="margin:8px 0"></p><button class="btn pri" id="owGo" type="button" style="width:100%;min-height:46px">Make 1-year code</button><div id="owOut" style="margin-top:10px"></div>
+   ${I.length?`<h2 style="margin:16px 0 6px;font-size:18px">Buyers</h2>${I.map(x=>{const d=Math.round((new Date(x.exp+'T00:00')-new Date(t+'T00:00'))/864e5);return`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span style="flex:1"><b>${esc(x.name||'—')}</b><br><small class="note">${esc(x.dev)} · until ${dl(x.exp)}</small></span><span class="${d<0?'dnc':d<=30?'':'upc'}" style="font-weight:700;font-size:13px">${d<0?'Expired':d<=30?d+' days left':'Active'}</span><button class="btn sm" type="button" data-oren="${esc(x.dev)}" data-oname="${esc(x.name||'')}">Renew</button></div>`}).join('')}`:''}
+   <p style="margin:16px 0 0"><button class="btn sm" type="button" id="owRm">Remove key from this phone</button></p></section>`;
+  const info=()=>{const d=$('#owD').value.trim().toUpperCase();const prev=OWN.list.filter(x=>x.dev===d).sort((a,b)=>b.exp.localeCompare(a.exp))[0];if(prev&&!$('#owN').value)$('#owN').value=prev.name||'';
+    $('#owI').innerHTML=/^[A-Z2-9]{8}$/.test(d)?(prev?`Renewal for <b>${esc(prev.name||d)}</b>: valid until <b>${dl(ownNewExp(prev,t))}</b>`:`New buyer: valid until <b>${dl(ownNewExp(null,t))}</b>`)+` · ₹${LIC_PRICE}`:'';return{d,prev}};
+  $('#owD').oninput=info;document.querySelectorAll('[data-oren]').forEach(b=>b.onclick=()=>{$('#owD').value=b.dataset.oren;$('#owN').value=b.dataset.oname;info();$('#owN').scrollIntoView({block:'center',behavior:'smooth'})});
+  $('#owRm').onclick=()=>{if(!confirm('Remove the licence key from this phone? Keep your key file safe to load it again.'))return;localStorage.removeItem('bb.ownerkey');licCheck().then(render)};
+  $('#owGo').onclick=async()=>{const{d,prev}=info();const n=$('#owN').value.trim();if(!/^[A-Z2-9]{8}$/.test(d)){flash('Type the 8-letter device code from the buyer’s screen.',true);return}if(!n){flash('Type the buyer’s name.',true);return}
+    const exp=ownNewExp(prev,t);let code;try{code=await ownSign(d,exp,n)}catch(e){flash('Could not make the code. Load the licence key file again.',true);return}
+    const L=OWN.list;L.push({dev:d,name:n,exp,amt:LIC_PRICE,at:Date.now()});OWN.save(L);const link=location.origin+location.pathname+'#act='+code;const msg=`Hello ${n}, thank you for your payment. Tap this link to activate Budget Book until ${dl(exp)}:\n${link}`;
+    viewOwner();$('#owOut').innerHTML=`<div class="msg"><b>✓ Code made for ${esc(n)}</b>, valid until <b>${dl(exp)}</b>. Send this link to the buyer:<input class="in" readonly value="${esc(link)}" style="margin-top:6px;font-size:12px;width:100%"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" type="button" id="owSh">Send link</button><button class="btn" type="button" id="owCp">Copy link</button></div></div>`;
+    $('#owCp').onclick=async()=>{try{await navigator.clipboard.writeText(link);flash('✓ Link copied.')}catch(e){}};$('#owSh').onclick=async()=>{try{if(navigator.share){await navigator.share({text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}location.href='https://wa.me/?text='+encodeURIComponent(msg)};
+    $('#owOut').scrollIntoView({block:'center',behavior:'smooth'})}}
 function viewOverview(){
   const rows=monthRows();const{exp}=data();
   const T=rows.reduce((a,r)=>({m:a.m+r.m,e:a.e+r.e,u:a.u+(r.u||0),b:a.b+r.biz,x:a.x+r.x,mf:a.mf+r.mf,d:a.d+r.days,o:a.o+r.off}),{m:0,e:0,u:0,b:0,x:0,mf:0,d:0,o:0});
@@ -1763,6 +1792,7 @@ function lockView(){
 let bioAuto=true;
 let aoBusy=false;
 function render(){
+  if(SHARE&&location.hash==='#owner')return viewOwner();
   if(SHARE&&/^#act=/.test(location.hash)){licFromHash().then(()=>render());return}
   if(SHARE&&!LIC.ok)return viewPay();
   if(!locked&&KEYOBJ&&!aoBusy){aoBusy=true;setTimeout(()=>{try{autoOff()}catch(e){}aoBusy=false},0)}
