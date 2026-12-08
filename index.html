@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.12.01.90">
+<meta name="app-version" content="2026.12.08.91">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -258,6 +258,7 @@ tr.offrow td,tr.offrow td.offtx b{color:var(--nrd)!important;text-shadow:0 0 8px
 .ckpis .kpi.nk span,.ckpis .kpi.nk b,.ckpis .kpi.nk small{color:var(--k)!important}.ckpis .kpi.nk b{text-shadow:0 0 10px color-mix(in srgb,var(--k) 45%,transparent)}.ckpis .kpi.nk span{font-weight:700}
 [data-look=fintech] .ckpis .kpi.nk b,[data-look=bento] .ckpis .kpi.nk b,[data-look=sunset] .ckpis .kpi.nk b{text-shadow:none}
 tr.wdrow td.amt.am::before{color:var(--nmo)!important;font-weight:800}tr.wdrow td.amt.ae::before{color:var(--nev)!important;font-weight:800}tr.wdrow td.amt:not(.am):not(.ae)::before{color:var(--ngr)!important;font-weight:800}
+html.share .shopbtn{display:none!important}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="shell">
@@ -352,7 +353,8 @@ const pad=n=>String(n).padStart(2,'0');
 const toISO=(y,mo,d)=>y+'-'+pad(mo+1)+'-'+pad(d);
 const ymLabel=ym=>MON[+ym.slice(5,7)-1]+' '+ym.slice(2,4);
 /* ---------- storage: encrypted with your PIN (AES-256-GCM, key from PBKDF2) ---------- */
-const OLD='moneydiary.v1',KEY='moneydiary.enc.v2';
+const SHARE=/\/diary\//.test(location.pathname);if(SHARE)document.documentElement.classList.add('share');
+const OLD=SHARE?'mdshare.v1':'moneydiary.v1',KEY=SHARE?'mdshare.enc.v2':'moneydiary.enc.v2';
 const blank=()=>({months:{},mf:{},mfF:{},biz:{},funds:[],manual:{},manualM:{},del:{},delM:{},map:{},report:[]});
 let DB=blank(),KEYOBJ=null,SALT=null,locked=false,noSave=false,fails=0,waitUntil=0;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -360,9 +362,9 @@ const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.a
 const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const canCrypt=!!(window.crypto&&crypto.subtle);
 /* data lives in IndexedDB (large space, like My Shop). The old localStorage copy is kept 30 days as a safety net. */
-const MIG='moneydiary.idb';let STOTXT=null,STOFAIL=false;
+const MIG=SHARE?'mdshare.idb':'moneydiary.idb';let STOTXT=null,STOFAIL=false;
 const stored=()=>{try{return JSON.parse(STOTXT??localStorage.getItem(KEY)??'null')}catch(e){return null}};
-function mdIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('moneydiary-data',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})}
+function mdIdb(){return new Promise((res,rej)=>{const r=indexedDB.open(SHARE?'mdshare-data':'moneydiary-data',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})}
 async function mdIdbDo(mode,fn){const db=await mdIdb();try{return await new Promise((res,rej)=>{const tx=db.transaction('kv',mode);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||new Error('aborted'))})}finally{db.close()}}
 const savedAt=t=>{try{return JSON.parse(t).at||0}catch(e){return-1}};
 async function storeLoad(){let a=null,failed=false;try{a=await mdIdbDo('readonly',x=>x.get('main'))}catch(e){failed=true}let b=null;try{b=localStorage.getItem(KEY)}catch(e){}
@@ -400,7 +402,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Da
 const flash=(t,bad)=>{$('#status').innerHTML='<div class="msg'+(bad?' dnc':'')+'">'+esc(t)+'</div>';addClose()};
 function addClose(){const m=$('#status .msg');if(!m||m.querySelector('.mclose'))return;m.style.position='relative';m.style.paddingRight='48px';m.insertAdjacentHTML('beforeend','<button type="button" class="mclose" aria-label="Close message" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer">✕</button>');m.querySelector('.mclose').onclick=()=>{$('#status').innerHTML=''}}
 /* ---------- sync between devices: an encrypted copy in a secret GitHub gist ---------- */
-const GH='https://api.github.com',SYNC_FILE='money-diary.sync.json',SYNC_DESC='Money Diary encrypted sync (do not edit)';
+const GH='https://api.github.com',SYNC_FILE=SHARE?'money-diary-personal.sync.json':'money-diary.sync.json',SYNC_DESC='Money Diary encrypted sync (do not edit)';
 let PINMEM=null,syncing=false,syncAgain=false,syncTimer=null;
 const syncSt={state:'off',msg:'',at:0,needPin:false};
 const syncOn=()=>!!(DB.sync&&DB.sync.token&&KEYOBJ&&!DB.demo);
@@ -457,14 +459,14 @@ function mergeDB(L,R){
 }
 const sig=db=>JSON.stringify([db.impT||0,db.manual,db.manualM,db.del,db.delM,db.dk&&db.dk.at]);
 /* My Shop link: its monthly nett becomes the Business amount here */
-async function applyLink(){try{const k=localStorage.getItem('dukaan.link');if(k&&(!DB.link||DB.link.key!==k))DB.link={key:k,t:Date.now()}}catch(e){}
+async function applyLink(){if(SHARE)return;try{const k=localStorage.getItem('dukaan.link');if(k&&(!DB.link||DB.link.key!==k))DB.link={key:k,t:Date.now()}}catch(e){}
   if(!DB.link)return;const C=[];try{const l=localStorage.getItem('dukaan.linkfile');if(l)C.push(l)}catch(e){}
   if(lastLink){try{C.push(lastLink.truncated?await (await fetch(lastLink.raw_url,{cache:'no-store'})).text():lastLink.content)}catch(e){}}
   for(const t of C){try{const o=JSON.parse(t);
     const key=await crypto.subtle.importKey('raw',ub64(DB.link.key),'AES-GCM',false,['decrypt']);const d=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},key,ub64(o.ct))));
     if(!DB.dk||(d.at||0)>(DB.dk.at||0))DB.dk={m:d.m,at:d.at,shop:d.shop||''}}catch(e){}}}
 /* same phone: pick up My Shop's newest nett even without waiting for sync */
-async function refreshLink(){if(!KEYOBJ||locked)return;const b=DB.dk&&DB.dk.at;try{await applyLink()}catch(e){}if((DB.dk&&DB.dk.at)!==b){await persist(true);if(!/^#add/.test(location.hash)||!document.activeElement||document.activeElement.id!=='eb')render()}}
+async function refreshLink(){if(SHARE)return;if(!KEYOBJ||locked)return;const b=DB.dk&&DB.dk.at;try{await applyLink()}catch(e){}if((DB.dk&&DB.dk.at)!==b){await persist(true);if(!/^#add/.test(location.hash)||!document.activeElement||document.activeElement.id!=='eb')render()}}
 function syncSoon(){if(!syncOn())return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1200)}
 async function syncNow(){
   if(!syncOn())return;if(syncing){syncAgain=true;return}
@@ -788,7 +790,7 @@ const mfOf=ym=>Object.values(mfFOf(ym)).reduce((a,b)=>a+b,0);
 const dkOf=ym=>DB.dk&&DB.dk.m&&DB.dk.m[ym]?DB.dk.m[ym]:null;
 /* business = My Shop's monthly nett; months before My Shop keep their old amount */
 const bizBase=ym=>DB.manualM[ym]&&DB.manualM[ym].biz!=null?Math.max(0,DB.manualM[ym].biz):DB.biz[ym]||0;
-const bizOf=ym=>dkOf(ym)?dkOf(ym).nett:bizBase(ym);
+const bizOf=ym=>!SHARE&&dkOf(ym)?dkOf(ym).nett:bizBase(ym);
 const hasData=()=>Object.keys(DB.months).length+Object.keys(DB.manual).length+Object.keys(DB.mf).length+Object.keys(DB.biz).length+Object.keys((DB.dk&&DB.dk.m)||{}).length>0;
 function monthRows(){
   const{inc,exp}=data();const M={};const g=k=>M[k]||(M[k]={ym:k,m:0,e:0,u:0,x:0,mf:0,biz:0,days:0,off:0});
@@ -1032,7 +1034,7 @@ function viewOverview(){
   const inc=T.m+T.e+(T.u||0)+T.b,left=inc-T.x-T.mf,label=st.year==='all'?'all years':st.year;
   const top=itemTotals(exp).slice(0,10);const tmax=top[0]?.amt||1;
   const modes={};for(const x of exp){const k=x.mode||'Not set';modes[k]=(modes[k]||0)+x.amt}
-  $('#view').innerHTML=`<section class="hero ovhero"><div class="ovr">${askHTML()}${shopAskHTML()}<div class="hk"><div><span>Total Credit</span><b>${inr(T.m+T.e+(T.u||0))}</b></div><div><span>Business</span><b>${inr(T.b)}</b></div><div><span>Nett income</span><b>${inr(inc)}</b></div><div><span>Expenses</span><b class="exred">${inr(T.x)}</b></div><div><span>Saved before MF</span><b class="svgrn">${inr(inc-T.x)}</b></div><div><span>MF invested</span><b class="mfhl">${inr(T.mf)}</b></div><div><span>Working days</span><b>${T.d}</b></div><div><span>Off days</span><b>${T.o}</b></div></div></div><div class="ovl"><div class="ovnet"><span>Net saving in ${esc(label)}, after expenses and MF</span><b>${inr(left)}</b></div><div id="ovCharts">${ovCharts()}</div></div></section>
+  $('#view').innerHTML=`<section class="hero ovhero"><div class="ovr">${askHTML()}${SHARE?'':shopAskHTML()}<div class="hk"><div><span>Total Credit</span><b>${inr(T.m+T.e+(T.u||0))}</b></div><div><span>Business</span><b>${inr(T.b)}</b></div><div><span>Nett income</span><b>${inr(inc)}</b></div><div><span>Expenses</span><b class="exred">${inr(T.x)}</b></div><div><span>Saved before MF</span><b class="svgrn">${inr(inc-T.x)}</b></div><div><span>MF invested</span><b class="mfhl">${inr(T.mf)}</b></div><div><span>Working days</span><b>${T.d}</b></div><div><span>Off days</span><b>${T.o}</b></div></div></div><div class="ovl"><div class="ovnet"><span>Net saving in ${esc(label)}, after expenses and MF</span><b>${inr(left)}</b></div><div id="ovCharts">${ovCharts()}</div></div></section>
   <div class="grid2">
   <section class="card"><h2>Nett income vs expenses by month</h2>${leg([['var(--m)','Morning'],['var(--e)','Evening'],...(T.u?[['var(--u)','Total only (no split)']]:[]),['var(--b)','Business'],['var(--x)','Expenses']])}${fig('c1')}</section>
   <section class="card"><h2>Where the money goes</h2><p class="note" style="margin:0 0 8px">Tap an item to see its full history.</p>
@@ -1098,7 +1100,7 @@ function viewAdd(){
   <div class="acts" style="margin-top:14px"><button class="btn pri" type="button" id="save">Save day</button>${man?'<button class="btn" type="button" id="undo">Remove my app entry for this day</button>':''}</div>
   <p id="fmsg" style="margin:10px 0 0;min-height:1.5em"></p></section>
   <section class="card"><h2>Monthly business amount and MF</h2><p class="note" style="margin:0 0 8px">These are monthly, like in your yearly overview sheet.</p>
-  <div class="frow"><label>Month<select id="em" class="in">${yms.map(k=>`<option value="${k}" ${k===st.em?'selected':''}>${ymLabel(k)}</option>`).join('')}</select></label><label>Business amount ₹<input id="eb" class="in" value="${bizOf(st.em)?inr(bizOf(st.em)):''}" placeholder="₹0" readonly tabindex="-1" style="background:var(--mist,rgba(127,127,127,.12));cursor:default"></label>
+  <div class="frow"><label>Month<select id="em" class="in">${yms.map(k=>`<option value="${k}" ${k===st.em?'selected':''}>${ymLabel(k)}</option>`).join('')}</select></label><label>Business amount ₹${SHARE?`<input id="eb" class="in" inputmode="numeric" value="${bizOf(st.em)||''}" placeholder="0">`:`<input id="eb" class="in" value="${bizOf(st.em)?inr(bizOf(st.em)):''}" placeholder="₹0" readonly tabindex="-1" style="background:var(--mist,rgba(127,127,127,.12));cursor:default">`}</label>
   ${fundNames.map((f,i)=>`<label>${esc(f)} ₹<input class="in ef" data-f="${esc(f)}" inputmode="numeric" value="${F[f]||''}" placeholder="0"></label>`).join('')}</div>
   <div class="acts" style="margin-top:12px"><button class="btn pri" type="button" id="msave">Save month</button>${DB.manualM[st.em]?'<button class="btn" type="button" id="mundo">Use the Excel values again</button>':''}</div><p id="mmsg" style="margin:10px 0 0"></p></section>
   <section class="card"><h2>Days you added in the app</h2>
@@ -1129,13 +1131,13 @@ function viewAdd(){
   const u=$('#undo');if(u)confirm2(u,'Tap again to remove',async()=>{delete DB.manual[d];(DB.del||(DB.del={}))[d]=Date.now();await persist();render()});
   $('#em').onchange=e=>{st.em=e.target.value;render()};
   $('#msave').onclick=async()=>{if(DB.demo){DB=blank();st.year=null}const mf={};V.querySelectorAll('.ef').forEach(i=>{const v=num(i.value);if(v)mf[i.dataset.f]=v});
-    DB.manualM[st.em]={biz:DB.manualM[st.em]&&DB.manualM[st.em].biz!=null?DB.manualM[st.em].biz:null,mf,t:Date.now()};if(DB.delM)delete DB.delM[st.em];await persist();render();$('#mmsg').className='upc';$('#mmsg').textContent='✓ Saved '+ymLabel(st.em)+'. The dashboard is updated.'};
+    DB.manualM[st.em]={biz:SHARE?($("#eb").value.trim()===''?null:Math.max(0,num($("#eb").value))):DB.manualM[st.em]&&DB.manualM[st.em].biz!=null?DB.manualM[st.em].biz:null,mf,t:Date.now()};if(DB.delM)delete DB.delM[st.em];await persist();render();$('#mmsg').className='upc';$('#mmsg').textContent='✓ Saved '+ymLabel(st.em)+'. The dashboard is updated.'};
   const mu=$('#mundo');if(mu)mu.onclick=async()=>{delete DB.manualM[st.em];(DB.delM||(DB.delM={}))[st.em]=Date.now();await persist();render()};
 }
 function empty(){
-  $('#view').innerHTML=`<section class="drop" id="drop"><h1 style="font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance">Upload your budget workbook</h1>
-  <p style="max-width:62ch;margin:0 auto 18px">Month sheets like <b>JAN 26</b> with DATE, DAY, MORNING, NIGHT, CREDIT AMOUNT, PRODUCT SUMMARY, EXP AMOUNT and PAYMENT MODE, plus your yearly <b>2026</b> sheet for business amount and MF.</p>
-  <div class="acts" style="justify-content:center"><label class="btn pri" for="file">Choose .xlsx file</label><a class="btn" href="#add">Add today by hand</a><button class="btn" type="button" id="demo2">Try sample data</button></div>
+  $('#view').innerHTML=`<section class="drop" id="drop"><h1 style="font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance">${SHARE?'Welcome to Money Diary':'Upload your budget workbook'}</h1>${SHARE?'<p style="max-width:62ch;margin:0 auto 10px">Write your daily credit (morning and evening) and expenses. Everything stays on your phone, locked with your own PIN.</p>':''}
+  <p style="max-width:62ch;margin:0 auto 18px${SHARE?';font-size:13px;opacity:.75':''}">${SHARE?'Have an Excel budget already? It can be imported if it has ':''}Month sheets like <b>JAN 26</b> with DATE, DAY, MORNING, NIGHT, CREDIT AMOUNT, PRODUCT SUMMARY, EXP AMOUNT and PAYMENT MODE, plus your yearly <b>2026</b> sheet for business amount and MF.</p>
+  <div class="acts" style="justify-content:center">${SHARE?'<a class="btn pri" href="#add">Start: add today</a><label class="btn" for="file">Import Excel</label>':'<label class="btn pri" for="file">Choose .xlsx file</label><a class="btn" href="#add">Add today by hand</a>'}<button class="btn" type="button" id="demo2">Try sample data</button></div>
   <p class="note" style="margin:16px 0 0">Or drag the file here. It is read inside your browser and never uploaded anywhere.</p></section>`;
   $('#demo2').onclick=demo;const d=$('#drop');
   d.ondragover=e=>{e.preventDefault();d.classList.add('over')};d.ondragleave=()=>d.classList.remove('over');
@@ -1641,12 +1643,12 @@ function stoCard(){return`<section class="card" id="stoCard"><h2 style="margin-t
 async function stoInfo(){const rd=(name)=>new Promise(res=>{try{const r=indexedDB.open(name,1);r.onerror=()=>res(0);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
     r.onsuccess=()=>{const d=r.result;try{const g=d.transaction('kv').objectStore('kv').get('main');g.onsuccess=()=>{d.close();res(((g.result||'').length)*2)};g.onerror=()=>{d.close();res(0)}}catch(e){d.close();res(0)}}}catch(e){res(0)}});
   const lsOf=k=>{try{return((localStorage.getItem(k)||'').length)*2}catch(e){return 0}};
-  const md=Math.max(await rd('moneydiary-data'),lsOf('moneydiary.enc.v2')),shop=await rd('myshop-data');
+  const md=Math.max(await rd(SHARE?'mdshare-data':'moneydiary-data'),lsOf(KEY)),shop=await rd('myshop-data');
   let est=null,per=null;try{if(navigator.storage&&navigator.storage.estimate)est=await navigator.storage.estimate()}catch(e){}try{if(navigator.storage&&navigator.storage.persisted)per=await navigator.storage.persisted()}catch(e){}
   return{md,shop,est,per}}
 async function fillSto(months){const el=document.getElementById('stoBody');if(!el)return;const I=await stoInfo();const E=I.est;const mine=I.md;
   const free=E&&E.quota?Math.max(0,E.quota-(E.usage||0)):0;const yrs=months&&mine>0&&free?Math.floor(free/(mine/months)/12):null;
-  el.innerHTML=`<table class="t" style="width:100%"><tbody><tr><td>Money Diary data</td><td class="r"><b>${fmtB(I.md)}</b></td></tr><tr><td>My Shop data</td><td class="r"><b>${fmtB(I.shop)}</b></td></tr></tbody></table>
+  el.innerHTML=`<table class="t" style="width:100%"><tbody><tr><td>Money Diary data</td><td class="r"><b>${fmtB(I.md)}</b></td></tr>${SHARE?'':`<tr><td>My Shop data</td><td class="r"><b>${fmtB(I.shop)}</b></td></tr>`}</tbody></table>
    ${E&&E.quota?`<p style="margin:12px 0 0"><b>Space for both apps</b> <span class="note">(given by your browser)</span></p>${stoBar(E.usage||0,E.quota)}
    <p class="note" style="margin:0">Used ${fmtB(E.usage||0)} · <b style="color:var(--ink,inherit)">free ${fmtB(free)}</b></p>
    ${yrs!=null?`<p class="note" style="margin:4px 0 0">${'Money Diary'}: ${yrs>=100?'room for 100+ more years':yrs<1?'less than a year of room left':`room for about ${yrs} more year${yrs===1?'':'s'}`} at your current rate.</p>`:''}
