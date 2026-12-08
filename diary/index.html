@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Money Diary</title>
+<title>Budget Book</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.12.08.91">
+<meta name="app-version" content="2026.12.08.92">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Money Diary">
+<meta name="apple-mobile-web-app-title" content="Budget Book">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -353,7 +353,7 @@ const pad=n=>String(n).padStart(2,'0');
 const toISO=(y,mo,d)=>y+'-'+pad(mo+1)+'-'+pad(d);
 const ymLabel=ym=>MON[+ym.slice(5,7)-1]+' '+ym.slice(2,4);
 /* ---------- storage: encrypted with your PIN (AES-256-GCM, key from PBKDF2) ---------- */
-const SHARE=/\/diary\//.test(location.pathname);if(SHARE)document.documentElement.classList.add('share');
+const SHARE=/\/diary\//.test(location.pathname);const APPN=SHARE?'Budget Book':'Money Diary';if(SHARE){document.documentElement.classList.add('share');document.title=APPN;const am=document.querySelector('meta[name=apple-mobile-web-app-title]');if(am)am.content=APPN;const br=document.querySelector('.brand');if(br)for(const n of br.childNodes)if(n.nodeType===3&&/Money Diary/.test(n.textContent))n.textContent=n.textContent.replace('Money Diary',APPN)}
 const OLD=SHARE?'mdshare.v1':'moneydiary.v1',KEY=SHARE?'mdshare.enc.v2':'moneydiary.enc.v2';
 const blank=()=>({months:{},mf:{},mfF:{},biz:{},funds:[],manual:{},manualM:{},del:{},delM:{},map:{},report:[]});
 let DB=blank(),KEYOBJ=null,SALT=null,locked=false,noSave=false,fails=0,waitUntil=0;
@@ -1135,7 +1135,7 @@ function viewAdd(){
   const mu=$('#mundo');if(mu)mu.onclick=async()=>{delete DB.manualM[st.em];(DB.delM||(DB.delM={}))[st.em]=Date.now();await persist();render()};
 }
 function empty(){
-  $('#view').innerHTML=`<section class="drop" id="drop"><h1 style="font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance">${SHARE?'Welcome to Money Diary':'Upload your budget workbook'}</h1>${SHARE?'<p style="max-width:62ch;margin:0 auto 10px">Write your daily credit (morning and evening) and expenses. Everything stays on your phone, locked with your own PIN.</p>':''}
+  $('#view').innerHTML=`<section class="drop" id="drop"><h1 style="font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance">${SHARE?'Welcome to Budget Book':'Upload your budget workbook'}</h1>${SHARE?'<p style="max-width:62ch;margin:0 auto 10px">Write your daily credit (morning and evening) and expenses. Everything stays on your phone, locked with your own PIN.</p>':''}
   <p style="max-width:62ch;margin:0 auto 18px${SHARE?';font-size:13px;opacity:.75':''}">${SHARE?'Have an Excel budget already? It can be imported if it has ':''}Month sheets like <b>JAN 26</b> with DATE, DAY, MORNING, NIGHT, CREDIT AMOUNT, PRODUCT SUMMARY, EXP AMOUNT and PAYMENT MODE, plus your yearly <b>2026</b> sheet for business amount and MF.</p>
   <div class="acts" style="justify-content:center">${SHARE?'<a class="btn pri" href="#add">Start: add today</a><label class="btn" for="file">Import Excel</label>':'<label class="btn pri" for="file">Choose .xlsx file</label><a class="btn" href="#add">Add today by hand</a>'}<button class="btn" type="button" id="demo2">Try sample data</button></div>
   <p class="note" style="margin:16px 0 0">Or drag the file here. It is read inside your browser and never uploaded anywhere.</p></section>`;
@@ -1322,7 +1322,7 @@ const pinOk=p=>/^\d{6,12}$/.test(p);
 function pinForm(id,btn){return`<form id="${id}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><input type="password" inputmode="numeric" autocomplete="new-password" name="a" placeholder="New PIN, 6+ digits" aria-label="New PIN" style="flex:1 1 160px;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><input type="password" inputmode="numeric" autocomplete="new-password" name="b" placeholder="Repeat PIN" aria-label="Repeat PIN" style="flex:1 1 160px;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="btn pri">${btn}</button></form><p class="note" id="${id}M" style="margin:6px 0 0"></p>`}
 function bindPinForm(id,done){const f=document.getElementById(id);if(!f)return;f.onsubmit=async e=>{e.preventDefault();const a=f.a.value,b=f.b.value,m=document.getElementById(id+'M');
   if(!pinOk(a)){m.textContent='Use 6 to 12 digits.';m.className='dnc';return}if(a!==b){m.textContent='The two PINs don’t match.';m.className='dnc';return}
-  m.textContent='Saving securely…';m.className='note';await changePin(a);if(BIO.on('moneydiary')){try{await BIO.enable('moneydiary','Money Diary',a)}catch(e){await BIO.off('moneydiary')}}done()}}
+  m.textContent='Saving securely…';m.className='note';await changePin(a);if(BIO.on(SHARE?'budgetbook':'moneydiary')){try{await BIO.enable(SHARE?'budgetbook':'moneydiary',APPN,a)}catch(e){await BIO.off(SHARE?'budgetbook':'moneydiary')}}done()}}
 const needPin=()=>canCrypt&&!KEYOBJ&&!DB.demo&&!noSave&&hasData();
 function pinCard(){return`<section class="card" id="pinCard" style="border:2px solid var(--band)"><h2>Protect your data with a PIN</h2><p style="margin:0">Right now nothing is saved: your data disappears when you close this page. Set a PIN to keep it on this device, encrypted.</p>${pinForm('pf','Save with PIN')}<button class="btn" type="button" id="nosave" style="margin-top:8px">Don’t save, I’ll upload each time</button></section>`}
 function bindPinCard(){bindPinForm('pf',()=>{flash('Saved and encrypted with your PIN.');render()});const n=$('#nosave');if(n)n.onclick=()=>{noSave=true;render()}}
@@ -1651,7 +1651,7 @@ async function fillSto(months){const el=document.getElementById('stoBody');if(!e
   el.innerHTML=`<table class="t" style="width:100%"><tbody><tr><td>Money Diary data</td><td class="r"><b>${fmtB(I.md)}</b></td></tr>${SHARE?'':`<tr><td>My Shop data</td><td class="r"><b>${fmtB(I.shop)}</b></td></tr>`}</tbody></table>
    ${E&&E.quota?`<p style="margin:12px 0 0"><b>Space for both apps</b> <span class="note">(given by your browser)</span></p>${stoBar(E.usage||0,E.quota)}
    <p class="note" style="margin:0">Used ${fmtB(E.usage||0)} · <b style="color:var(--ink,inherit)">free ${fmtB(free)}</b></p>
-   ${yrs!=null?`<p class="note" style="margin:4px 0 0">${'Money Diary'}: ${yrs>=100?'room for 100+ more years':yrs<1?'less than a year of room left':`room for about ${yrs} more year${yrs===1?'':'s'}`} at your current rate.</p>`:''}
+   ${yrs!=null?`<p class="note" style="margin:4px 0 0">${APPN}: ${yrs>=100?'room for 100+ more years':yrs<1?'less than a year of room left':`room for about ${yrs} more year${yrs===1?'':'s'}`} at your current rate.</p>`:''}
    <p class="note" style="margin:4px 0 0">“Used” also includes the saved app files that let the apps open without internet.</p>`:'<p class="note">This browser does not report free space.</p>'}
    <p style="margin:12px 0 0">${I.per===true?'<span style="color:var(--acc,#0f766e);font-weight:700">✓ Protected</span> <span class="note">The browser will not clear this data on its own when the phone is low on space.</span>':I.per===false?'<b>Not protected yet.</b> <span class="note">If the phone runs very low on space, the browser could clear it.</span> <button type="button" class="btn sm" id="stoPer" style="margin-top:6px">Protect my data</button>':''}</p>`;
   const b=document.getElementById('stoPer');if(b)b.onclick=async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch(e){}await fillSto(months);if(!ok)alertish()}}
@@ -1693,9 +1693,9 @@ function viewCheck(){
   ${!canCrypt?'<p class="dnc">This browser can’t encrypt, so nothing is saved.</p>':KEYOBJ?`<p style="margin:0"><b class="upc">✓ Saved and encrypted with your PIN.</b></p><p style="margin:12px 0 0;font-weight:600">Change PIN</p>${pinForm('cp','Change PIN')}<div id="bioBox" hidden style="margin-top:14px"><p style="margin:0;font-weight:600">Fingerprint / face unlock</p><p class="note" style="margin:4px 0 8px">Open the app with your fingerprint instead of typing the PIN. Your PIN still works. Turn this on separately on your phone and laptop.</p><div class="acts"><button class="btn pri" type="button" id="bioOn">Turn on fingerprint unlock</button><button class="btn" type="button" id="bioOff">Turn off fingerprint unlock</button></div><p class="note" id="bioM" style="margin:8px 0 0"></p></div><div class="acts" style="margin-top:12px"><button class="btn" type="button" id="lk">Lock now</button><button class="btn" type="button" id="er">Clear all data</button></div>`:DB.demo?'<p class="note" style="margin:0">Sample data is never saved.</p>':hasData()?`<p style="margin:0" class="dnc">Not saved yet: set a PIN to keep this data.</p>${pinForm('pf2','Save with PIN')}<div class="acts" style="margin-top:12px"><button class="btn" type="button" id="er">Clear all data</button></div>`:`<p style="margin:0">Set a PIN to save your data on this device and to turn on sync.</p>${pinForm('pf2','Set PIN')}`}</section>`;
   h+=`<section class="card"><h2>App version</h2><p style="margin:0 0 10px">You are using version <b>${esc(APP_VERSION||'—')}</b>.</p><div class="acts"><button class="btn" type="button" id="chkUpd">Check for updates</button></div><p class="note" id="chkUpdM" style="margin:8px 0 0"></p></section>`;
   $('#view').innerHTML=syncSection()+backupSection()+h+stoCard();bindSync();bindBackup();fillSto(new Set(Object.keys(allDays()).map(d=>d.slice(0,7))).size);
-  if($('#bioBox'))BIO.supported().then(ok=>{const bx=$('#bioBox');if(!bx||!ok)return;bx.hidden=false;const on=BIO.on('moneydiary');$('#bioOn').hidden=on;$('#bioOff').hidden=!on;$('#bioM').textContent=on?'✓ On for this device.':'';
-    $('#bioOn').onclick=async()=>{try{await BIO.enable('moneydiary','Money Diary',PINMEM);render()}catch(e){$('#bioM').textContent=BIO.why(e)}};
-    $('#bioOff').onclick=async()=>{await BIO.off('moneydiary');render()}});
+  if($('#bioBox'))BIO.supported().then(ok=>{const bx=$('#bioBox');if(!bx||!ok)return;bx.hidden=false;const on=BIO.on(SHARE?'budgetbook':'moneydiary');$('#bioOn').hidden=on;$('#bioOff').hidden=!on;$('#bioM').textContent=on?'✓ On for this device.':'';
+    $('#bioOn').onclick=async()=>{try{await BIO.enable(SHARE?'budgetbook':'moneydiary',APPN,PINMEM);render()}catch(e){$('#bioM').textContent=BIO.why(e)}};
+    $('#bioOff').onclick=async()=>{await BIO.off(SHARE?'budgetbook':'moneydiary');render()}});
   {const c=$('#chkUpd');if(c)c.onclick=async()=>{const m=$('#chkUpdM');m.className='note';m.textContent='Checking…';const v=await checkUpdate();m.textContent=!v?'Couldn’t check right now (no internet?).':v!==APP_VERSION?'A new version ('+v+') is ready: tap “Update now” at the top.':'You have the latest version.'}}
   {const t=$('#impTog');if(t)t.onclick=()=>{try{localStorage.setItem('md.hideImport',impHidden()?'0':'1')}catch(e){}render()}}
   bindPinForm('cp',()=>{flash('PIN changed.');render()});bindPinForm('pf2',()=>{flash('Saved and encrypted with your PIN.');render()});
@@ -1711,7 +1711,7 @@ function viewCheck(){
 function lockView(){
   $('#view').innerHTML=`<section class="card" style="max-width:420px;width:100%;margin:24px auto;text-align:center"><h1 style="font-size:32px;margin:0 0 6px">Locked</h1><p class="note" style="margin:0 0 14px">Enter your PIN to open your money data.</p>
   <form id="unl"><input type="password" inputmode="numeric" autocomplete="current-password" id="up" aria-label="PIN" style="width:100%;min-height:52px;text-align:center;font-size:24px;letter-spacing:6px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="btn pri" style="width:100%;margin-top:10px;justify-content:center">Unlock</button></form>
-  ${BIO.on('moneydiary')?`<button class="btn pri" type="button" id="bioB" style="width:100%;margin-top:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.5 4.7"/><path d="M8.5 7.5A5 5 0 0 1 17 11v1.5"/><path d="M5 10a7 7 0 0 1 13.5-2.5"/><path d="M8 12v2a12 12 0 0 1-1 4.5"/><path d="M15.5 14.5a14 14 0 0 1-1.2 5"/></svg> Unlock with fingerprint</button>`:''}<p id="um" class="dnc" style="min-height:1.5em;margin:10px 0"></p><button class="btn" type="button" id="forgot">Forgot PIN</button></section>`;
+  ${BIO.on(SHARE?'budgetbook':'moneydiary')?`<button class="btn pri" type="button" id="bioB" style="width:100%;margin-top:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.5 4.7"/><path d="M8.5 7.5A5 5 0 0 1 17 11v1.5"/><path d="M5 10a7 7 0 0 1 13.5-2.5"/><path d="M8 12v2a12 12 0 0 1-1 4.5"/><path d="M15.5 14.5a14 14 0 0 1-1.2 5"/></svg> Unlock with fingerprint</button>`:''}<p id="um" class="dnc" style="min-height:1.5em;margin:10px 0"></p><button class="btn" type="button" id="forgot">Forgot PIN</button></section>`;
   const f=$('#unl'),m=$('#um');$('#up').focus();
   f.onsubmit=async e=>{e.preventDefault();const left=Math.ceil((waitUntil-Date.now())/1000);if(left>0){m.textContent='Too many tries. Wait '+left+' seconds.';return}
     const btn=f.querySelector('button');btn.disabled=true;m.textContent='';
@@ -1719,9 +1719,9 @@ function lockView(){
     catch(err){fails++;if(fails>=5)waitUntil=Date.now()+30e3*2**(fails-5);m.textContent=fails>=5?'Wrong PIN. Wait '+Math.round(30*2**(fails-5))+' seconds before trying again.':'Wrong PIN.';btn.disabled=false;$('#up').value=''}};
   confirm2($('#forgot'),'Tap again: erase saved data',eraseAll);
   const bb=$('#bioB');if(bb){const go=async auto=>{m.className='note';m.textContent='Touch the fingerprint sensor…';let p;
-      try{p=await BIO.pin('moneydiary')}catch(e){m.textContent=auto?'':BIO.why(e);return}
+      try{p=await BIO.pin(SHARE?'budgetbook':'moneydiary')}catch(e){m.textContent=auto?'':BIO.why(e);return}
       m.textContent='Unlocking…';try{await unlock(p);fails=0;$('#status').innerHTML='';render()}
-      catch(e){await BIO.off('moneydiary');bb.remove();m.className='dnc';m.textContent='Your PIN was changed. Unlock with your PIN, then turn on fingerprint again in Settings & sync.'}};
+      catch(e){await BIO.off(SHARE?'budgetbook':'moneydiary');bb.remove();m.className='dnc';m.textContent='Your PIN was changed. Unlock with your PIN, then turn on fingerprint again in Settings & sync.'}};
     bb.onclick=()=>go(false);if(bioAuto){bioAuto=false;setTimeout(()=>go(true),250)}}
 }
 let bioAuto=true;

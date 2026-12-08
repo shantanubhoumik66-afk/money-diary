@@ -1,14 +1,14 @@
 {
-  "name": "Money Diary",
-  "short_name": "Money Diary",
-  "description": "Your personal budget: daily credit, expenses, business and mutual funds.",
-  "id": "money-diary-personal",
+  "name": "Budget Book",
+  "short_name": "Budget Book",
+  "description": "Your personal budget book: daily credit, expenses and savings.",
+  "id": "budget-book",
   "start_url": "./#overview",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0a14",
-  "theme_color": "#0b0a14",
+  "background_color": "#064e3b",
+  "theme_color": "#064e3b",
   "categories": [
     "finance",
     "productivity"
