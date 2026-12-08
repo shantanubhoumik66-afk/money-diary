@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.12.08.93">
+<meta name="app-version" content="2026.12.08.95">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -1028,6 +1028,42 @@ function bindShopAsk(){const f=$('#askF2');if(!f)return;const go=async q=>{const
     el.innerHTML=a?`<p class="askq">“${esc(q)}”</p><p class="askr">${a.head}</p>${a.lines.map(l=>`<p class="askl">${l}</p>`).join('')}`:'<p class="askl">Type a question first.</p>'};
   f.onsubmit=e=>{e.preventDefault();go($('#askQ2').value)};document.querySelectorAll('[data-ask2]').forEach(b=>b.onclick=()=>{$('#askQ2').value=b.dataset.ask2;go(b.dataset.ask2)})}
 
+/* ---------- Budget Book licence (only in the shared copy): ₹499 for 1 year, activated by a signed code from the seller ---------- */
+const LIC_PUB={"kty":"EC","crv":"P-256","x":"PYV82cNjaRhepkTLxd022ANl8W0zjUn0YzK4ieTC4Oo","y":"bfasKDckSbiyczpRFz-JxoBD9YARKY1yF9auUjeCHwk"},LIC_PRICE=499;let LIC={ok:!SHARE,exp:'',why:''};
+const b64u=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),ub64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return Uint8Array.from(atob(t),c=>c.charCodeAt(0))};
+function licDev(){let d='';try{d=localStorage.getItem('bb.dev')||''}catch(e){}if(!/^[A-Z2-9]{8}$/.test(d)){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';d=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>A[x%A.length]).join('');try{localStorage.setItem('bb.dev',d)}catch(e){}}return d}
+function licToday(){const t=todayISO();let seen='';try{seen=localStorage.getItem('bb.seen')||''}catch(e){}const m=seen>t?seen:t;try{localStorage.setItem('bb.seen',m)}catch(e){}return m}
+async function licVerify(code){try{const[a,b]=String(code||'').trim().split('.');if(!a||!b)return null;const pl=new TextDecoder().decode(ub64u(a));const[tag,dev,exp,name]=pl.split('|');if(tag!=='BB1'||!/^\d{8}$/.test(exp))return null;
+  const key=await crypto.subtle.importKey('jwk',LIC_PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,ub64u(b),new TextEncoder().encode(pl)))return null;
+  return{dev,exp:exp.slice(0,4)+'-'+exp.slice(4,6)+'-'+exp.slice(6,8),name:name||''}}catch(e){return null}}
+async function licCheck(){if(!SHARE)return LIC={ok:true};const dev=licDev();let code='';try{code=localStorage.getItem('bb.lic')||''}catch(e){}
+  const v=code?await licVerify(code):null;if(!v)return LIC={ok:false,exp:'',why:code?'bad':'new'};if(v.dev!==dev)return LIC={ok:false,exp:'',why:'dev'};
+  const t=licToday();return LIC={ok:t<=v.exp,exp:v.exp,name:v.name,why:t<=v.exp?'':'expired',left:Math.round((new Date(v.exp+'T00:00')-new Date(t+'T00:00'))/864e5)}}
+async function licActivate(code){const v=await licVerify(code);if(!v)return'This code is not valid. Please copy the whole code or tap the link you received.';if(v.dev!==licDev())return'This code was made for a different phone. Send your device code '+licDev()+' to the seller to get your own code.';
+  try{const old=localStorage.getItem('bb.lic');const ov=old?await licVerify(old):null;if(!ov||v.exp>=ov.exp)localStorage.setItem('bb.lic',String(code).trim())}catch(e){return'Could not save the code on this phone.'}await licCheck();return''}
+function viewPay(){const dev=licDev();const L=LIC;const ren=L.why==='renew',exp=L.why==='expired'||ren;
+  ['#lockBtn','#clearBtn','#moreBtn','#backBtn','#demoBtn','#yearbar','#installBtn'].forEach(x=>{const e=$(x);if(e)e.hidden=true});const nv=$('nav.tabs');if(nv)nv.hidden=true;const fl=$('label[for=file]');if(fl)fl.hidden=true;
+  $('#view').innerHTML=`<section class="card" style="max-width:520px;margin:10px auto;text-align:center">
+   <img src="icons/bb-icon-192.png" width="64" height="64" alt="" style="border-radius:16px">
+   <h1 style="margin:10px 0 4px;font-size:26px">${exp?'Time to recharge':'Activate Budget Book'}</h1>
+   <p style="margin:0 0 6px">${ren?`Your year ends on <b>${dl(L.exp)}</b>. Recharge now and the new year is added after that date.`:exp?`Your year ended on <b>${dl(L.exp)}</b>. Your data is safe and comes back as soon as you recharge.`:'Your personal budget book: daily credit, expenses, savings and charts. Your data stays on your phone, locked with your PIN.'}</p>
+   <div style="font-size:30px;font-weight:900;margin:6px 0 2px">₹${LIC_PRICE}</div><p class="note" style="margin:0 0 12px">for 1 year</p>
+   <ol style="text-align:left;margin:0 auto 12px;max-width:420px;padding-left:20px;line-height:1.55">
+    <li><b>Scan and pay ₹${LIC_PRICE}</b> with any UPI app (GPay, PhonePe, Paytm).</li>
+    <li><b>Send your device code and the payment screenshot</b> to the person who gave you this app.</li>
+    <li>They will send you an <b>activation link</b>. Tap it, or paste the code below.</li></ol>
+   <img src="icons/pay-qr.png?v=1" alt="UPI QR code to pay" style="width:min(260px,80vw);height:auto;border-radius:14px;background:#fff;padding:8px" onerror="this.outerHTML='<p class=&quot;note&quot;>The payment QR code will appear here.</p>'">
+   <div style="margin:14px 0 6px" class="note">Your device code</div><div style="font-size:28px;font-weight:900;letter-spacing:.18em;font-family:ui-monospace,Menlo,monospace">${dev}</div>
+   <div class="acts" style="justify-content:center;margin-top:8px"><button class="btn" type="button" id="pyCopy">Copy code</button><button class="btn pri" type="button" id="pyShare">Send code</button></div>
+   <form id="pyF" style="display:flex;gap:8px;margin-top:16px"><input class="in" id="pyC" placeholder="Paste activation code" autocomplete="off" style="flex:1;min-width:0"><button class="btn pri" type="submit">Activate</button></form>
+   <p id="pyM" class="note" style="min-height:1.2em;margin:8px 0 0"></p>${ren?'<button class="btn" type="button" id="pyBack" style="margin-top:6px">← Back to my book</button>':''}</section>`;
+  if($('#pyBack'))$('#pyBack').onclick=()=>{licCheck().then(render)};
+  const msg=`I paid ₹${LIC_PRICE} for Budget Book (1 year). My device code: ${dev}`;
+  $('#pyCopy').onclick=async()=>{try{await navigator.clipboard.writeText(dev);$('#pyM').textContent='Device code copied.'}catch(e){$('#pyM').textContent='Your device code is '+dev}};
+  $('#pyShare').onclick=async()=>{try{if(navigator.share){await navigator.share({text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}location.href='https://wa.me/?text='+encodeURIComponent(msg)};
+  $('#pyF').onsubmit=async e=>{e.preventDefault();const m=$('#pyM');m.className='note';m.textContent='Checking…';const err=await licActivate($('#pyC').value);if(err){m.className='dnc';m.textContent=err;return}m.className='upc';m.textContent='✓ Activated until '+dl(LIC.exp)+'.';setTimeout(()=>{location.hash='#overview';render()},700)}}
+async function licFromHash(){const m=location.hash.match(/^#act=([A-Za-z0-9_\-.]+)/);if(!m)return false;const err=await licActivate(m[1]);history.replaceState(null,'',location.pathname+'#overview');
+  setTimeout(()=>flash(err?err:'✓ Budget Book is active until '+dl(LIC.exp)+'. Thank you!',!!err),300);return true}
 function viewOverview(){
   const rows=monthRows();const{exp}=data();
   const T=rows.reduce((a,r)=>({m:a.m+r.m,e:a.e+r.e,u:a.u+(r.u||0),b:a.b+r.biz,x:a.x+r.x,mf:a.mf+r.mf,d:a.d+r.days,o:a.o+r.off}),{m:0,e:0,u:0,b:0,x:0,mf:0,d:0,o:0});
@@ -1727,6 +1763,8 @@ function lockView(){
 let bioAuto=true;
 let aoBusy=false;
 function render(){
+  if(SHARE&&/^#act=/.test(location.hash)){licFromHash().then(()=>render());return}
+  if(SHARE&&!LIC.ok)return viewPay();
   if(!locked&&KEYOBJ&&!aoBusy){aoBusy=true;setTimeout(()=>{try{autoOff()}catch(e){}aoBusy=false},0)}
   ros.forEach(r=>r.disconnect());ros=[];const V=$('#view');V.oninput=V.onclick=V.onchange=null;
   const route=['overview','years','add','income','search','invest','check','tokens'].includes(location.hash.slice(1))?location.hash.slice(1):'overview';
@@ -1737,6 +1775,7 @@ function render(){
   $('#lockBtn').hidden=!KEYOBJ;$('#clearBtn').hidden=locked||!(hasData()||stored());$('nav.tabs').hidden=locked;$('#moreBtn').hidden=locked;$('#yearbar').hidden=locked||route==='add'||route==='years'||!hasData();
   $('label[for=file]').hidden=locked;$('#demoBtn').hidden=locked||(!DB.demo&&(hasData()||!!KEYOBJ||!!stored()));showSync();
   if(locked)return lockView();
+  if(SHARE&&LIC.ok&&LIC.left<=30&&!sessionStorage.getItem('bb.remind')){setTimeout(()=>{const v=$('#view');if(!v||$('#bbRem'))return;v.insertAdjacentHTML('afterbegin',`<div id="bbRem" class="card" style="border:2px solid #f59e0b;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px">⏰ Budget Book ends on <b>${dl(LIC.exp)}</b> (${LIC.left} day${LIC.left===1?'':'s'} left). Recharge ₹${LIC_PRICE} for another year.</span><button class="btn pri sm" type="button" id="bbRen">Recharge</button><button class="btn sm" type="button" id="bbLater">Later</button></div>`);$('#bbRen').onclick=()=>{LIC={...LIC,ok:false,why:'renew'};render()};$('#bbLater').onclick=()=>{try{sessionStorage.setItem('bb.remind','1')}catch(e){}$('#bbRem').remove()}},0)}
   const yrs=[...new Set([...Object.keys(DB.months),...Object.keys(DB.manual),...Object.keys(DB.mf),...Object.keys(DB.biz),...Object.keys(DB.manualM),...Object.keys((DB.dk&&DB.dk.m)||{})].map(k=>k.slice(0,4)))].sort();
   if(!st.year||(st.year!=='all'&&!yrs.includes(st.year)))st.year=yrs[yrs.length-1]||'all';
   $('#year').innerHTML=yrs.map(y=>`<option ${y===st.year?'selected':''}>${y}</option>`).join('')+(yrs.length>1?`<option value="all" ${st.year==='all'?'selected':''}>All years</option>`:'');
@@ -1793,7 +1832,7 @@ setTimeout(checkUpdate,4000);setInterval(()=>{if(!document.hidden)checkUpdate()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(checkUpdate,1500)});
 addEventListener('online',()=>checkUpdate());
 
-storeLoad().then(t=>{STOTXT=t;if(stored())locked=true;
+Promise.all([storeLoad(),licCheck()]).then(([t])=>{STOTXT=t;if(stored())locked=true;
   if(STOFAIL){$('#view').innerHTML='<section class="card" style="max-width:460px;margin:24px auto"><h2>Could not open your saved data</h2><p>Your data is safe, but this browser did not let the app open it just now. Close the app fully and open it again. If you see this again, restart the phone.</p></section>';return}
   render()}).catch(()=>{if(stored())locked=true;render()});
 let deferredInstall=null;

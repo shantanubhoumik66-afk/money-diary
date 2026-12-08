@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.12.08.93">
+<meta name="app-version" content="2026.12.08.95">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -205,7 +205,7 @@ async function storeSave(txt){let ok=false;
 /* encrypted copy that Money Diary can read (same link key) for its shop questions */
 const ASKF='dukaan-ask.json';let askT=null;
 async function askSeal(){const key=await crypto.subtle.importKey('raw',ub64(DB.link.key),'AES-GCM',false,['encrypt']);const iv=crypto.getRandomValues(new Uint8Array(12));const at=Date.now();
-  let data=te.encode(JSON.stringify(shareable(DB)));const z=gzOK;if(z)data=await gz(data);
+  let data=te.encode(JSON.stringify((({lic,...o})=>o)(shareable(DB))));const z=gzOK;if(z)data=await gz(data);
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,data));return JSON.stringify({app:'myshop-ask',v:1,z,iv:b64(iv),ct:b64(ct),at})}
 function askIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('myshop-ask',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function askSave(){clearTimeout(askT);askT=setTimeout(async()=>{try{if(!DB||!DB.link||!DB.link.key)return;try{localStorage.setItem('dukaan.linkfile',await linkFile())}catch(e){}const v=await askSeal();const d=await askIdb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,'snap');t.oncomplete=res;t.onerror=()=>rej(t.error)});d.close()}catch(e){}},1500)}
@@ -269,6 +269,7 @@ const COLS=['items','bills','custs','pays','sups','spays','ins'];
 function mergeDB(L,R){L=upgrade(L);R=upgrade(R);const o=Object.assign(blank(),L);o.del={...R.del};for(const k in L.del)o.del[k]=Math.max(L.del[k],o.del[k]||0);
   for(const c of COLS){const m=new Map();for(const x of[...L[c],...R[c]]){const y=m.get(x.id);if(!y||(x.t||0)>(y.t||0))m.set(x.id,x)}o[c]=[...m.values()].filter(x=>!(o.del[x.id]>=(x.t||0)))}
   o.shop=(R.shop.t||0)>(L.shop.t||0)?R.shop:L.shop;o.link=(R.link.t||0)<(L.link.t||0)?R.link:L.link;
+  if(L.lic||R.lic){const A=L.lic||{},B=R.lic||{};const m=new Map();for(const x of[...(A.issued||[]),...(B.issued||[])])m.set(x.dev+'|'+x.exp+'|'+x.at,x);o.lic={jwk:A.jwk||B.jwk,issued:[...m.values()],t:Math.max(A.t||0,B.t||0)}}
   o.seq=Math.max(L.seq||1,R.seq||1,...o.bills.map(b=>b.n+1));
   // two devices billing at the same moment can pick the same number: the later bill gets the next free number
   {const used=new Set();let nx=o.seq;for(const b of[...o.bills].sort((x,y)=>(x.t||0)-(y.t||0)||String(x.id).localeCompare(String(y.id)))){if(used.has(b.n)){b.n=nx++;b.no=(o.shop.prefix||'')+b.n;b.renum=1}used.add(b.n)}o.seq=nx}
@@ -1492,6 +1493,33 @@ async function fillSto(months){const el=document.getElementById('stoBody');if(!e
    <p style="margin:12px 0 0">${I.per===true?'<span style="color:var(--acc,#0f766e);font-weight:700">✓ Protected</span> <span class="note">The browser will not clear this data on its own when the phone is low on space.</span>':I.per===false?'<b>Not protected yet.</b> <span class="note">If the phone runs very low on space, the browser could clear it.</span> <button type="button" class="btn sm" id="stoPer" style="margin-top:6px">Protect my data</button>':''}</p>`;
   const b=document.getElementById('stoPer');if(b)b.onclick=async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch(e){}await fillSto(months);if(!ok)alertish()}}
 function alertish(){const b=document.getElementById('stoBody');if(b)b.insertAdjacentHTML('beforeend','<p class="note" style="margin:6px 0 0">The browser said no for now. Installing the app on your home screen and using it often usually turns this on by itself. Your sync and backups keep a copy either way.</p>')}
+/* ---------- Budget Book licences: make 1-year activation codes for people you sold the app to ---------- */
+const BB_URL=()=>new URL('../diary/',location.href).href,b64uS=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const plusYear=d=>{const[y,m,dd]=d.split('-').map(Number);const x=new Date(y+1,m-1,dd);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+const bbNewExp=(prev,t)=>prev&&prev.exp>=t?plusYear(prev.exp):addYear(t);
+const addYear=d=>{const[y,m,dd]=d.split('-').map(Number);const x=new Date(y+1,m-1,dd);x.setDate(x.getDate()-1);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+async function bbSign(dev,exp,name){const key=await crypto.subtle.importKey('jwk',DB.lic.jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  const pl='BB1|'+dev+'|'+exp.replace(/-/g,'')+'|'+String(name||'').replace(/\|/g,' ').slice(0,40);const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,te.encode(pl)));return b64uS(te.encode(pl))+'.'+b64uS(sig)}
+function licCard(){const L=DB.lic;if(!L||!L.jwk)return`<section class="card stack" id="licC"><h2 style="margin:0">Budget Book licences</h2><p class="note" style="margin:0">Load your private licence key file once. It is kept here, encrypted with your PIN, and lets you make 1-year activation codes for Budget Book buyers.</p><label class="btn">Load licence key file<input type="file" id="licK" accept=".json" hidden></label></section>`;
+  const t=today(),ALL=(L.issued||[]).slice().sort((a,b)=>b.at-a.at);const I=[];const sd=new Set();for(const x of [...ALL].sort((a,b)=>b.exp.localeCompare(a.exp)))if(!sd.has(x.dev)){sd.add(x.dev);I.push(x)}I.sort((a,b)=>a.exp.localeCompare(b.exp));const act=I.filter(x=>x.exp>=t).length;
+  return`<section class="card stack" id="licC"><h2 style="margin:0">Budget Book licences</h2><p class="note" style="margin:0">${I.length} buyer${I.length===1?'':'s'} · ${act} active · ${ALL.length} payment${ALL.length===1?'':'s'} · ₹${ALL.reduce((s,x)=>s+(+x.amt||0),0).toLocaleString('en-IN')} received</p>
+   <div class="grid g2"><label class="f">Buyer name<input class="in" id="lbN" autocomplete="off"></label><label class="f">Device code (8 letters)<input class="in" id="lbD" maxlength="8" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800"></label></div>
+   <p class="note" id="lbI" style="margin:0"></p><button class="btn pri" id="lbGo" type="button">Make 1-year code</button><div id="lbOut"></div>
+   ${I.length?`<h3 style="margin:6px 0 0">Buyers</h3><div class="list">${I.map(x=>{const d=Math.round((new Date(x.exp)-new Date(t))/864e5);return`<div class="li" style="cursor:default"><span class="t"><b>${esc(x.name||'—')}</b><small>${esc(x.dev)} · until ${dl(x.exp)}</small></span><span class="a">${d<0?'<span class="pill p-red">Expired</span>':d<=30?`<span class="pill p-amb">${d} days left</span>`:'<span class="pill p-grn">Active</span>'}<br><button class="btn sm" type="button" data-lren="${esc(x.dev)}" data-lname="${esc(x.name||'')}">Renew</button></span></div>`}).join('')}</div>`:''}</section>`}
+function bindLic(){const f=$('#licK');if(f)f.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{const o=JSON.parse(await fl.text());if(o.app!=='budget-book-licence-key'||!o.jwk||!o.jwk.d)throw 0;
+    await crypto.subtle.importKey('jwk',o.jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);DB.lic={jwk:o.jwk,issued:(DB.lic&&DB.lic.issued)||[],t:Date.now()};await persist();render();flash('✓ Licence key loaded. You can now make activation codes.')}catch(e){flash('This is not the Budget Book licence key file.',1)}};
+  if(!$('#lbGo'))return;const info=()=>{const d=$('#lbD').value.trim().toUpperCase();const prev=(DB.lic.issued||[]).filter(x=>x.dev===d).sort((a,b)=>b.exp.localeCompare(a.exp))[0];const t=today();const from=prev&&prev.exp>=t?prev.exp:'';
+    $('#lbI').innerHTML=/^[A-Z2-9]{8}$/.test(d)?(prev?`Renewal for <b>${esc(prev.name||d)}</b>: valid until <b>${dl(bbNewExp(prev,t))}</b>`:`New buyer: valid until <b>${dl(bbNewExp(null,t))}</b>`)+` · ₹499`:'';if(prev&&!$('#lbN').value)$('#lbN').value=prev.name||'';return{d,prev,from}};
+  $('#lbD').oninput=info;
+  $$('[data-lren]').forEach(b=>b.onclick=()=>{$('#lbD').value=b.dataset.lren;$('#lbN').value=b.dataset.lname;info();$('#lbN').scrollIntoView({block:'center',behavior:'smooth'})});
+  $('#lbGo').onclick=async()=>{const{d,prev,from}=info();const n=$('#lbN').value.trim();if(!/^[A-Z2-9]{8}$/.test(d)){flash('Type the 8-letter device code from the buyer’s screen.',1);return}if(!n){flash('Type the buyer’s name.',1);return}
+    const t=today();const real=bbNewExp(prev,t);
+    let code;try{code=await bbSign(d,real,n)}catch(e){flash('Could not make the code. Load the licence key file again.',1);return}
+    DB.lic.issued=(DB.lic.issued||[]);DB.lic.issued.push({dev:d,name:n,exp:real,amt:499,at:Date.now()});DB.lic.t=Date.now();await persist();
+    const link=BB_URL()+'#act='+code;const msg=`Hello ${n}, thank you for your payment. Tap this link to activate Budget Book until ${dl(real)}:\n${link}`;
+    render();setTimeout(()=>{$('#lbOut').innerHTML=`<div class="msg" style="margin:0"><b>✓ Code made for ${esc(n)}</b>, valid until <b>${dl(real)}</b>. Send this link to the buyer:<br><input class="in" readonly value="${esc(link)}" style="margin-top:6px;font-size:12px"><div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="lbSh">Send link</button><button class="btn" type="button" id="lbCp">Copy link</button></div></div>`;
+      $('#lbCp').onclick=async()=>{try{await navigator.clipboard.writeText(link);flash('✓ Link copied.')}catch(e){}};$('#lbSh').onclick=async()=>{try{if(navigator.share){await navigator.share({text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}location.href='https://wa.me/?text='+encodeURIComponent(msg)};
+      $('#licC').scrollIntoView({block:'start',behavior:'smooth'})},80)}}
 function viewSettings(sub){if(sub==='recover')return viewRecover();const S=DB.shop,ph=isPh(),P=PS();
   $('#view').innerHTML=`<h2>Settings</h2><div class="two"><div class="stack"><form class="card stack" id="sf"><h3>Shop details (printed on invoices)</h3>
    <label class="f">Shop name<input class="in" id="s_name" value="${esc(S.name)}"></label><label class="f">Address<textarea class="in" id="s_addr" rows="2">${esc(S.addr)}</textarea></label>
@@ -1530,7 +1558,7 @@ function viewSettings(sub){if(sub==='recover')return viewRecover();const S=DB.sh
     <p class="note" style="margin:0">The app locks itself after 10 minutes without use. Data is encrypted with AES-256 using your PIN.</p></section></div></div>`;
   $('#sf').onsubmit=async e=>{e.preventDefault();const v=k=>$('#s_'+k).value.trim();Object.assign(S,{name:v('name'),addr:v('addr'),phone:v('phone'),dl:v('dl'),upi:v('upi'),prefix:v('prefix'),mode:v('mode'),taxIncl:true,footer:v('footer')});
     const sq=parseInt(v('seq'));if(sq>0)DB.seq=sq;S.t=Date.now();await persist();render();flash('✓ Shop details saved.')};
-  $('#view').insertAdjacentHTML('beforeend',stoCard());{const ms=DB.bills.map(b=>b.date.slice(0,7)).sort();const n=ms.length?(()=>{const a=ms[0],b=today().slice(0,7);return(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5))+1})():0;fillSto(n)}
+  $('#view').insertAdjacentHTML('beforeend',licCard()+stoCard());bindLic();{const ms=DB.bills.map(b=>b.date.slice(0,7)).sort();const n=ms.length?(()=>{const a=ms[0],b=today().slice(0,7);return(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5))+1})():0;fillSto(n)}
   $('#bk').onclick=async()=>{download('MyShop-backup-'+today()+'.dukaan',await sealWith(KEYOBJ,SALT,DB,'auto'),'application/json');flash('✓ Backup downloaded. Save it to Google Drive. You need your current PIN to restore it.')};
   $('#rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const pin=prompt('Type the PIN that was used when this backup was made');if(!pin)return;
     try{const o=await openWith(pin.trim(),await f.text());const keep=DB.sync;DB=upgrade(o.db);if(keep)DB.sync=keep;await persist();render();flash('✓ Backup restored: '+DB.bills.length+' invoices, '+DB.items.length+' items.')}catch(err){flash('Could not open this file. Check the PIN and that it is a My Shop backup.',1)}e.target.value=''};
