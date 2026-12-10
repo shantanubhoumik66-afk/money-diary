@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Budget Book</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="bb-2026.12.08.2">
+<meta name="app-version" content="bb-2026.12.10.3">
 <meta name="theme-color" content="#064e3b">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -259,6 +259,7 @@ tr.offrow td,tr.offrow td.offtx b{color:var(--nrd)!important;text-shadow:0 0 8px
 [data-look=fintech] .ckpis .kpi.nk b,[data-look=bento] .ckpis .kpi.nk b,[data-look=sunset] .ckpis .kpi.nk b{text-shadow:none}
 tr.wdrow td.amt.am::before{color:var(--nmo)!important;font-weight:800}tr.wdrow td.amt.ae::before{color:var(--nev)!important;font-weight:800}tr.wdrow td.amt:not(.am):not(.ae)::before{color:var(--ngr)!important;font-weight:800}
 html.share .shopbtn{display:none!important}
+html.share,html.share[data-look]{--e:var(--m)!important}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="shell">
@@ -685,7 +686,7 @@ function parseOverview(rows,year){
   return out;
 }
 let lastSheets=[];
-const FIELDS=[['date','Date'],['m','Morning'],['e','Evening (night)'],['c','Credit amount (total) / OFFDAY'],['item','Product summary'],['amt','Expense amount'],['mode','Payment mode']];
+const FIELDS=[['date','Date'],['m','Credit'],['e','Evening (night)'],['c','Credit amount (total) / OFFDAY'],['item','Product summary'],['amt','Expense amount'],['mode','Payment mode']];
 function ingest(sheets){
   lastSheets=sheets;
   if(DB.demo)DB=blank();
@@ -857,7 +858,7 @@ function viewYears(){
   const span=YS.length?(YS.length===1?YS[0].y:YS[0].y+'–'+YS[YS.length-1].y):'';
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   $('#view').innerHTML=`<section class="hero"><div><div class="lbl">Net saving, all years ${esc(span)}, after expenses and MF</div><div class="big num">${inr(net)}</div><div class="lbl" style="margin-top:6px">You kept ${pct(saved,inc)} of everything you earned</div></div>
-  <div class="hk"><div><span>Total Credit</span><b>${inr(T.c)}</b></div><div><span>Business</span><b>${inr(T.b)}</b></div><div><span>Nett income</span><b>${inr(inc)}</b></div><div><span>Expenses</span><b class="exred">${inr(T.x)}</b></div><div><span>Saved before MF</span><b class="svgrn">${inr(saved)}</b></div><div><span>MF invested</span><b class="mfhl">${inr(T.mf)}</b></div><div><span>Working / off days</span><b>${T.days} / ${T.off}</b></div></div></section>
+  <div class="hk"><div><span>Credit</span><b>${inr(T.c)}</b></div><div><span>Business</span><b>${inr(T.b)}</b></div><div><span>Nett income</span><b>${inr(inc)}</b></div><div><span>Expenses</span><b class="exred">${inr(T.x)}</b></div><div><span>Saved before MF</span><b class="svgrn">${inr(saved)}</b></div><div><span>MF invested</span><b class="mfhl">${inr(T.mf)}</b></div><div><span>Working / off days</span><b>${T.days} / ${T.off}</b></div></div></section>
   <div class="kpis"><div class="kpi"><span>Years recorded</span><b>${YS.length}</b><small>${T.months} months with data</small></div>
   <div class="kpi"><span>Average Nett income per month</span><b>${inr(T.months?inc/T.months:0)}</b></div>
   <div class="kpi"><span>Average expenses per month</span><b class="exc">${inr(T.months?T.x/T.months:0)}</b></div>
@@ -865,7 +866,7 @@ function viewYears(){
   <div class="kpi"><span>Best month ever</span><b>${bm?inr(bm.m+bm.e+(bm.u||0)+bm.biz):'—'}</b><small>${bm?esc(ymLabel(bm.ym))+' · Nett income':''}</small></div>
   <div class="kpi"><span>Best year for saving</span><b>${by?esc(by.y):'—'}</b><small>${by?'Net saving '+inr(by.c+by.b-by.x-by.mf):''}</small></div></div>
   <section class="card"><h2>Year by year</h2>${leg([['var(--m)','Total Credit'],['var(--b)','Business'],['var(--x)','Expenses'],['var(--e)','MF invested']])}${fig('cy',280)}
-  <div class="scroll" style="margin-top:12px"><table style="min-width:900px"><thead><tr><th>Year</th><th class="r">Total Credit</th><th class="r">Business</th><th class="r">Nett income</th><th class="r">vs last year</th><th class="r">Expenses</th><th class="r">vs last year</th><th class="r">MF</th><th class="r">Net saving</th><th class="r">Kept</th></tr></thead><tbody>
+  <div class="scroll" style="margin-top:12px"><table style="min-width:900px"><thead><tr><th>Year</th><th class="r">Credit</th><th class="r">Business</th><th class="r">Nett income</th><th class="r">vs last year</th><th class="r">Expenses</th><th class="r">vs last year</th><th class="r">MF</th><th class="r">Net saving</th><th class="r">Kept</th></tr></thead><tbody>
   ${YS.map((o,i)=>{const p=YS[i-1],n=o.c+o.b;return`<tr><td><button class="lnk" type="button" data-yr="${o.y}">${o.y} ›</button><div class="note">${o.months} month${o.months===1?'':'s'} · ${o.days} working day${o.days===1?'':'s'}</div></td><td class="r">${inr(o.c)}</td><td class="r">${inr(o.b)}</td><td class="r"><b>${inr(n)}</b></td><td class="r">${o.y>=curYear()?'<span class="note">in progress</span>':p?chg(n,p.c+p.b):'<span class="note">—</span>'}</td><td class="r exc">${inr(o.x)}</td><td class="r">${o.y>=curYear()?'<span class="note">in progress</span>':p?chg(o.x,p.x).replace('upc','tmp').replace('dnc','upc').replace('tmp','dnc'):'<span class="note">—</span>'}</td><td class="r">${inr(o.mf)}</td><td class="r ${n-o.x-o.mf<0?'dnc':''}"><b>${inr(n-o.x-o.mf)}</b></td><td class="r">${pct(n-o.x,n)}</td></tr>`}).join('')}
   <tr style="font-weight:700"><td>All years</td><td class="r">${inr(T.c)}</td><td class="r">${inr(T.b)}</td><td class="r">${inr(inc)}</td><td></td><td class="r exc">${inr(T.x)}</td><td></td><td class="r">${inr(T.mf)}</td><td class="r">${inr(net)}</td><td class="r">${pct(saved,inc)}</td></tr></tbody></table></div>
   <p class="note" style="margin:8px 0 0">“Kept” is the share of Nett income left after expenses (before MF). Tap a year to open its Overview. A year that has only part of its months will look smaller until it is complete.</p></section>
@@ -978,7 +979,7 @@ function askAnswer(raw){const q=' '+raw.toLowerCase().replace(/[’']/g,"'").rep
   const r=askAgg(D,per.from,per.to,f);const v=askVal(r,met);head=`${f.item?esc(mlab).replace(esc(it.label||f.item.toUpperCase()),goItem(it.label||f.item.toUpperCase(),esc(it.label||f.item.toUpperCase()))):esc(mlab)}, ${goPer(per)}: <b>${askFmt(met,v)}</b>.`;
   if(met==='x'&&r.xn)lines.push(`${r.xn} payment${r.xn===1?'':'s'}${f.item&&r.last?` · last on ${goDay(r.last.d)} (${inr(r.last.amt)})`:''}.`);
   if(met==='x'&&!f.item&&!f.mode&&r.x){const top=Object.values(r.items).sort((a,b)=>b.amt-a.amt).slice(0,3);lines.push('Biggest: '+top.map(x=>`${goItem(x.name)} ${inr(x.amt)}`).join(', ')+'.')}
-  if(met==='credit')lines.push(`Morning ${inr(r.m)} · Evening ${inr(r.e)}${r.u?` · Total-only ${inr(r.u)}`:''} · ${r.days} working day${r.days===1?'':'s'}, ${r.off} off.`);
+  if(met==='credit')lines.push(`${r.days} working day${r.days===1?'':'s'}, ${r.off} off.`);
   if(met==='saved'||met==='net')lines.push(`Credit ${inr(r.credit)} + Business ${inr(Math.round(r.biz))} − Expenses ${inr(r.x)}${met==='net'?` − MF ${inr(Math.round(r.mf))}`:''}.`);
   if((met==='biz'||met==='mf'||met==='nett'||met==='saved'||met==='net')&&(per.unit==='day'||per.unit==='week'))lines.push('Business and MF are monthly, so they are spread evenly over the days.');
   return{head,lines}}
@@ -1068,17 +1069,17 @@ function viewOverview(){
   const inc=T.m+T.e+(T.u||0)+T.b,left=inc-T.x-T.mf,label=st.year==='all'?'all years':st.year;
   const top=itemTotals(exp).slice(0,10);const tmax=top[0]?.amt||1;
   const modes={};for(const x of exp){const k=x.mode||'Not set';modes[k]=(modes[k]||0)+x.amt}
-  $('#view').innerHTML=`<section class="hero ovhero"><div class="ovr">${askHTML()}${SHARE?'':shopAskHTML()}<div class="hk"><div><span>Total Credit</span><b>${inr(T.m+T.e+(T.u||0))}</b></div><div><span>Business</span><b>${inr(T.b)}</b></div><div><span>Nett income</span><b>${inr(inc)}</b></div><div><span>Expenses</span><b class="exred">${inr(T.x)}</b></div><div><span>Saved before MF</span><b class="svgrn">${inr(inc-T.x)}</b></div><div><span>MF invested</span><b class="mfhl">${inr(T.mf)}</b></div><div><span>Working days</span><b>${T.d}</b></div><div><span>Off days</span><b>${T.o}</b></div></div></div><div class="ovl"><div class="ovnet"><span>Net saving in ${esc(label)}, after expenses and MF</span><b>${inr(left)}</b></div><div id="ovCharts">${ovCharts()}</div></div></section>
+  $('#view').innerHTML=`<section class="hero ovhero"><div class="ovr">${askHTML()}${SHARE?'':shopAskHTML()}<div class="hk"><div><span>Credit</span><b>${inr(T.m+T.e+(T.u||0))}</b></div><div><span>Business</span><b>${inr(T.b)}</b></div><div><span>Nett income</span><b>${inr(inc)}</b></div><div><span>Expenses</span><b class="exred">${inr(T.x)}</b></div><div><span>Saved before MF</span><b class="svgrn">${inr(inc-T.x)}</b></div><div><span>MF invested</span><b class="mfhl">${inr(T.mf)}</b></div><div><span>Working days</span><b>${T.d}</b></div><div><span>Off days</span><b>${T.o}</b></div></div></div><div class="ovl"><div class="ovnet"><span>Net saving in ${esc(label)}, after expenses and MF</span><b>${inr(left)}</b></div><div id="ovCharts">${ovCharts()}</div></div></section>
   <div class="grid2">
-  <section class="card"><h2>Nett income vs expenses by month</h2>${leg([['var(--m)','Morning'],['var(--e)','Evening'],...(T.u?[['var(--u)','Total only (no split)']]:[]),['var(--b)','Business'],['var(--x)','Expenses']])}${fig('c1')}</section>
+  <section class="card"><h2>Nett income vs expenses by month</h2>${leg([['var(--m)','Credit'],['var(--e)','Evening'],...(T.u?[['var(--u)','Total only (no split)']]:[]),['var(--b)','Business'],['var(--x)','Expenses']])}${fig('c1')}</section>
   <section class="card"><h2>Where the money goes</h2><p class="note" style="margin:0 0 8px">Tap an item to see its full history.</p>
   ${top.map(t=>`<button class="hb" type="button" data-q="${esc(t.name)}"><span>${esc(t.name)}</span><span class="t"><i style="width:${(t.amt/tmax*100).toFixed(1)}%"></i></span><span class="r exc">${inr(t.amt)}</span></button>`).join('')||'<p class="note">No expenses yet.</p>'}
   ${Object.keys(modes).length?`<p class="note" style="margin:12px 0 0">Paid by: ${Object.entries(modes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+' '+inr(v)).join(' · ')}</p>`:''}</section></div>
-  <section class="card"><h2>Month by month</h2><div class="scroll"><table style="min-width:860px"><thead><tr><th>Month</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">Business</th><th class="r">Nett income</th><th class="r">vs last month</th><th class="r">Expenses</th><th class="r">MF</th><th class="r">Net saving</th></tr></thead><tbody>
+  <section class="card"><h2>Month by month</h2><div class="scroll"><table style="min-width:860px"><thead><tr><th>Month</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">Business</th><th class="r">Nett income</th><th class="r">vs last month</th><th class="r">Expenses</th><th class="r">MF</th><th class="r">Net saving</th></tr></thead><tbody>
   ${rows.map((r,i)=>{const a=r.m+r.e+(r.u||0)+r.biz,p=i?rows[i-1].m+rows[i-1].e+rows[i-1].biz:0,l=a-r.x-r.mf;return`<tr><td>${ymLabel(r.ym)}</td><td class="r">${mE(r,'m')}</td><td class="r">${mE(r,'e')}</td><td class="r">${inr(r.m+r.e+(r.u||0))}</td><td class="r">${inr(r.biz)}</td><td class="r"><b>${inr(a)}</b></td><td class="r">${chg(a,p)}</td><td class="r exc">${inr(r.x)}</td><td class="r">${inr(r.mf)}</td><td class="r ${l<0?'dnc':''}">${inr(l)}</td></tr>`}).join('')}
   <tr style="font-weight:700"><td>Total</td><td class="r">${inr(T.m)}</td><td class="r">${inr(T.e)}</td><td class="r">${inr(T.m+T.e+(T.u||0))}</td><td class="r">${inr(T.b)}</td><td class="r">${inr(inc)}</td><td></td><td class="r exc">${inr(T.x)}</td><td class="r">${inr(T.mf)}</td><td class="r">${inr(left)}</td></tr>
   </tbody></table></div>${T.u?`<p class="note" style="margin:8px 0 0">${inr(T.u)} of Total Credit comes from sheets with only a total (no MORNING/NIGHT columns), so it is not split into morning and evening.</p>`:''}</section>`;bindOv();bindAsk();bindShopAsk();
-  chart('c1',rows.map(r=>({label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym),bars:[[{v:r.m,c:'var(--m)',n:'Morning'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'},{v:r.biz,c:'var(--b)',n:'Business'}],[{v:r.x,c:'var(--x)',n:'Expenses'}]]})));
+  chart('c1',rows.map(r=>({label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym),bars:[[{v:r.m,c:'var(--m)',n:'Credit'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'},{v:r.biz,c:'var(--b)',n:'Business'}],[{v:r.x,c:'var(--x)',n:'Expenses'}]]})));
 }
 function viewInvest(){
   const rows=monthRows().filter(r=>r.mf);const tot=rows.reduce((s,r)=>s+r.mf,0),inc=rows.reduce((s,r)=>s+r.m+r.e+(r.u||0)+r.biz,0);
@@ -1122,10 +1123,10 @@ function viewAdd(){
   ${(()=>{const t=todayISO(),ym=t.slice(0,7);const miss=[];for(let k=1;k<=+t.slice(8);k++){const dd=ym+'-'+pad(k);const o=D[dd];if(!o||!(o.m||o.e||o.u||o.off||o.exp.length))miss.push(dd)}
     return miss.length?`<div style="margin-top:12px"><p class="note" style="margin:0 0 6px">Days in ${ymLabel(ym)} with nothing entered yet. Tap one to fill it in:</p><div class="chips">${miss.map(x=>`<button class="chip" type="button" data-ed="${x}" ${x===d?'style="border-color:var(--band);font-weight:700"':''}>${+x.slice(8)} ${MON[+x.slice(5,7)-1]}</button>`).join('')}</div></div>`:''})()}
   ${xl&&!man?'<p class="note" style="margin:8px 0 0">This day came from your Excel file. If you save changes, the app uses your version for this day. Your Excel file is not changed.</p>':''}
-  ${cur.u&&!cur.m&&!cur.e?`<p class="msg" style="margin:10px 0 0">This day has a total of <b>${inr(cur.u)}</b> without a morning/evening split. Leave Morning and Evening empty to keep it, or type them to replace it.</p>`:''}
+  ${cur.u&&!cur.m&&!cur.e?`<p class="msg" style="margin:10px 0 0">This day has a total of <b>${inr(cur.u)}</b> from an import. Leave Credit empty to keep it, or type a new amount to replace it.</p>`:''}
   <label class="tog"><input type="checkbox" id="foff" ${cur.off&&!(cur.m+cur.e+(cur.u||0))?'checked':''}> Off day (no credit today)${man&&man.auto&&cur.off?' <span class="note">· marked automatically at 10 PM</span>':''}</label>
-  <label class="tog"><input type="checkbox" id="aoff" ${!DB.autoOff||DB.autoOff.on?'checked':''}> Auto off day: after 10 PM, mark the day as off if Morning and Evening are empty</label>
-  <div class="frow"><label><span class="tm">☀ Morning ₹</span><input id="fm" class="in" inputmode="numeric" value="${cur.m||''}" placeholder="0"></label><label><span class="te">☾ Evening (night) ₹</span><input id="fe" class="in" inputmode="numeric" value="${cur.e||''}" placeholder="0"></label><div class="kpi" style="flex:1 1 140px"><span>Total Credit</span><b id="fc">₹0</b></div></div>
+  <label class="tog"><input type="checkbox" id="aoff" ${!DB.autoOff||DB.autoOff.on?'checked':''}> Auto off day: after 10 PM, mark the day as off if no credit is entered</label>
+  <div class="frow"><label><span class="tm">Credit ₹</span><input id="fm" class="in" inputmode="numeric" value="${cur.m||''}" placeholder="0"></label><label><span class="te">☾ Evening (night) ₹</span><input id="fe" class="in" inputmode="numeric" value="${cur.e||''}" placeholder="0"></label><div class="kpi" style="flex:1 1 140px"><span>Credit</span><b id="fc">₹0</b></div></div>
   <h3 style="margin:20px 0 8px;font-size:17px">Expenses</h3>
   <datalist id="items">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div id="xrows">${(cur.exp.length?cur.exp:[{}]).map(xrow).join('')}</div>
@@ -1138,7 +1139,7 @@ function viewAdd(){
   ${fundNames.map((f,i)=>`<label>${esc(f)} ₹<input class="in ef" data-f="${esc(f)}" inputmode="numeric" value="${F[f]||''}" placeholder="0"></label>`).join('')}</div>
   <div class="acts" style="margin-top:12px"><button class="btn pri" type="button" id="msave">Save month</button>${DB.manualM[st.em]?'<button class="btn" type="button" id="mundo">Use the Excel values again</button>':''}</div><p id="mmsg" style="margin:10px 0 0"></p></section>
   <section class="card"><h2>Days you added in the app</h2>
-  ${mine.length?`<div class="scroll" style="max-height:420px;overflow-y:auto"><table class="stack"><thead><tr><th>Date</th><th class="r">Total Credit</th><th class="r">Expenses</th><th></th></tr></thead><tbody>${mine.map(k=>{const x=DB.manual[k];const xs=x.exp.reduce((s,z)=>s+z.amt,0);return`<tr><td>${dl(k)} · ${WD[new Date(k+'T00:00').getDay()]}</td><td class="r">${x.off&&!(x.m+x.e+(x.u||0))?'<span class="note">Off day</span>':inr(x.m+x.e+(x.u||0))}</td><td class="r exc">${inr(xs)} <span class="note">(${x.exp.length})</span></td><td><button class="btn" type="button" data-ed="${k}" style="min-height:36px">Edit</button></td></tr>`}).join('')}</tbody></table></div>
+  ${mine.length?`<div class="scroll" style="max-height:420px;overflow-y:auto"><table class="stack"><thead><tr><th>Date</th><th class="r">Credit</th><th class="r">Expenses</th><th></th></tr></thead><tbody>${mine.map(k=>{const x=DB.manual[k];const xs=x.exp.reduce((s,z)=>s+z.amt,0);return`<tr><td>${dl(k)} · ${WD[new Date(k+'T00:00').getDay()]}</td><td class="r">${x.off&&!(x.m+x.e+(x.u||0))?'<span class="note">Off day</span>':inr(x.m+x.e+(x.u||0))}</td><td class="r exc">${inr(xs)} <span class="note">(${x.exp.length})</span></td><td><button class="btn" type="button" data-ed="${k}" style="min-height:36px">Edit</button></td></tr>`}).join('')}</tbody></table></div>
   <h3 style="margin:16px 0 6px;font-size:16px">Put them in your Excel</h3><p class="note" style="margin:0 0 8px">Copies the rows in your sheet's column order: DATE, DAY, MORNING, NIGHT, CREDIT AMOUNT, DATE2, SL NO, PRODUCT SUMMARY, EXP AMOUNT, PAYMENT MODE. In Excel, click the empty DATE cell where the day goes and paste.</p>
   <div class="acts">${myM.map(k=>`<button class="btn" type="button" data-copy="${k}">Copy ${ymLabel(k)}</button>`).join('')}</div><textarea id="cpbox" hidden readonly style="width:100%;height:140px;margin-top:10px;font:13px monospace"></textarea>`
   :'<p class="note" style="margin:0">Nothing added yet. Days you save above show up here and on every dashboard page straight away.</p>'}</section>`;
@@ -1156,7 +1157,7 @@ function viewAdd(){
   $('#save').onclick=async()=>{const msg=$('#fmsg');const m=off.checked?0:num(fm.value),e=off.checked?0:num(fe.value);
     const exp=[...V.querySelectorAll('.xrow')].map(r=>({item:r.querySelector('.xi').value.trim(),amt:num(r.querySelector('.xa').value),mode:r.querySelector('.xm').value})).filter(x=>x.item||x.amt);
     const noAmt=exp.find(x=>x.item&&!x.amt);if(noAmt){msg.className='dnc';msg.textContent='Add an amount for “'+noAmt.item+'”.';return}
-    if(!m&&!e&&!(cur.u)&&!off.checked&&!exp.length){msg.className='dnc';msg.textContent='Nothing to save yet: add morning, evening, an expense, or tick Off day.';return}
+    if(!m&&!e&&!(cur.u)&&!off.checked&&!exp.length){msg.className='dnc';msg.textContent='Nothing to save yet: add credit, an expense, or tick Off day.';return}
     if(DB.demo){DB=blank();st.year=null}
     if(exp.length)st.lastMode=exp[exp.length-1].mode;
     DB.manual[d]={m,e,u:m||e||off.checked?0:(cur.u||0),off:off.checked,exp:exp.map(x=>({item:x.item||'Unnamed',amt:x.amt,mode:x.mode})),t:Date.now()};if(DB.del)delete DB.del[d];
@@ -1169,7 +1170,7 @@ function viewAdd(){
   const mu=$('#mundo');if(mu)mu.onclick=async()=>{delete DB.manualM[st.em];(DB.delM||(DB.delM={}))[st.em]=Date.now();await persist();render()};
 }
 function empty(){
-  $('#view').innerHTML=`<section class="drop" id="drop"><h1 style="font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance">${SHARE?'Welcome to Budget Book':'Upload your budget workbook'}</h1>${SHARE?'<p style="max-width:62ch;margin:0 auto 10px">Write your daily credit (morning and evening) and expenses. Everything stays on your phone, locked with your own PIN.</p>':''}
+  $('#view').innerHTML=`<section class="drop" id="drop"><h1 style="font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance">${SHARE?'Welcome to Budget Book':'Upload your budget workbook'}</h1>${SHARE?'<p style="max-width:62ch;margin:0 auto 10px">Write your daily credit and expenses. Everything stays on your phone, locked with your own PIN.</p>':''}
   <p style="max-width:62ch;margin:0 auto 18px${SHARE?';font-size:13px;opacity:.75':''}">${SHARE?'Have an Excel budget already? It can be imported if it has ':''}Month sheets like <b>JAN 26</b> with DATE, DAY, MORNING, NIGHT, CREDIT AMOUNT, PRODUCT SUMMARY, EXP AMOUNT and PAYMENT MODE, plus your yearly <b>2026</b> sheet for business amount and MF.</p>
   <div class="acts" style="justify-content:center">${SHARE?'<a class="btn pri" href="#add">Start: add today</a><label class="btn" for="file">Import Excel</label>':'<label class="btn pri" for="file">Choose .xlsx file</label><a class="btn" href="#add">Add today by hand</a>'}<button class="btn" type="button" id="demo2">Try sample data</button></div>
   <p class="note" style="margin:16px 0 0">Or drag the file here. It is read inside your browser and never uploaded anywhere.</p></section>`;
@@ -1217,18 +1218,18 @@ function viewIncome(){
    <div class="kpi nk" style="--k:var(--k8)"><span>Average expenses</span><b>${inr(CM.xdays?CM.xs/CM.xdays:0)}</b><small>${inr(CM.xs)} ÷ ${CM.xdays} day${CM.xdays===1?'':'s'}</small></div>
    <div class="kpi"><div style="display:flex;gap:14px"><div><small class="neo-g">Credit days</small><b class="neo-g" style="display:block;font-size:22px">${CM.days}</b></div><div><small class="neo-r">Off days</small><b class="neo-r" style="display:block;font-size:22px">${CM.off}</b></div></div></div></div>
   <div class="bar" style="padding:0;gap:10px;margin-top:14px">${segBtns('iv',[['mtotal','Monthly total'],['mavg','Monthly average'],['weekly','Weekly'],['daily','Daily']],st.iv)}</div>`;
-  const L=leg([['var(--m)','Morning'],['var(--e)','Evening'],...(inc.some(r=>r.u)?[['var(--u)','Total only (no split)']]:[])]);
+  const L=leg([['var(--m)','Credit'],['var(--e)','Evening'],...(inc.some(r=>r.u)?[['var(--u)','Total only (no split)']]:[])]);
   let groups=[],table='',extra='',top='';
   if(st.iv==='mtotal'){
-    groups=MR.map(r=>({go:()=>goMonth(r.ym),label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym)+' · Total Credit '+inr(r.m+r.e+(r.u||0))+' · tap to open',bars:[[{v:r.m,c:'var(--m)',n:'Morning'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
-    table=`<thead><tr><th>Month</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">Working / off</th><th class="r">vs last month</th></tr></thead><tbody>${MR.map((r,i)=>`<tr><td><button class="lnk" type="button" data-gm="${r.ym}">${ymLabel(r.ym)} ›</button></td><td class="r">${mE(r,'m')}</td><td class="r">${mE(r,'e')}</td><td class="r"><b>${inr(r.m+r.e+(r.u||0))}</b></td><td class="r">${r.days} / ${r.off}</td><td class="r">${chg(r.m+r.e+(r.u||0),i?MR[i-1].m+MR[i-1].e:0)}</td></tr>`).join('')}</tbody>`;
+    groups=MR.map(r=>({go:()=>goMonth(r.ym),label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym)+' · Total Credit '+inr(r.m+r.e+(r.u||0))+' · tap to open',bars:[[{v:r.m,c:'var(--m)',n:'Credit'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
+    table=`<thead><tr><th>Month</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">Working / off</th><th class="r">vs last month</th></tr></thead><tbody>${MR.map((r,i)=>`<tr><td><button class="lnk" type="button" data-gm="${r.ym}">${ymLabel(r.ym)} ›</button></td><td class="r">${mE(r,'m')}</td><td class="r">${mE(r,'e')}</td><td class="r"><b>${inr(r.m+r.e+(r.u||0))}</b></td><td class="r">${r.days} / ${r.off}</td><td class="r">${chg(r.m+r.e+(r.u||0),i?MR[i-1].m+MR[i-1].e:0)}</td></tr>`).join('')}</tbody>`;
   }else if(st.iv==='mavg'){
     const av=r=>r.days?{m:r.m/r.days,e:r.e/r.days,u:(r.u||0)/r.days}:{m:0,e:0,u:0};
-    groups=MR.map(r=>{const a=av(r);return{go:()=>goMonth(r.ym),label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym)+' · per working day '+inr(a.m+a.e+(a.u||0))+' · tap to open',bars:[[{v:a.m,c:'var(--m)',n:'Morning avg'},{v:a.e,c:'var(--e)',n:'Evening avg'},{v:a.u||0,c:'var(--u)',n:'Total only (no split)'}]]}});
+    groups=MR.map(r=>{const a=av(r);return{go:()=>goMonth(r.ym),label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym)+' · per working day '+inr(a.m+a.e+(a.u||0))+' · tap to open',bars:[[{v:a.m,c:'var(--m)',n:'Credit avg'},{v:a.e,c:'var(--e)',n:'Evening avg'},{v:a.u||0,c:'var(--u)',n:'Total only (no split)'}]]}});
     table=`<thead><tr><th>Month</th><th class="r">Working days</th><th class="r">Avg morning</th><th class="r">Avg evening</th><th class="r">Avg per working day</th><th class="r">vs last month</th></tr></thead><tbody>${MR.map((r,i)=>{const a=av(r),p=i?av(MR[i-1]):null;return`<tr><td><button class="lnk" type="button" data-gm="${r.ym}">${ymLabel(r.ym)} ›</button></td><td class="r">${r.days}</td><td class="r">${inr(a.m)}</td><td class="r">${inr(a.e)}</td><td class="r"><b>${inr(a.m+a.e+(a.u||0))}</b></td><td class="r">${chg(a.m+a.e+(a.u||0),p?p.m+p.e+(p.u||0):0)}</td></tr>`}).join('')}</tbody>`;
   }else if(st.iv==='weekly'){
-    groups=WK.map(w=>({label:dm(w.k),tip:'Week '+wkLabel(w.k)+' · '+w.days+' working days',bars:[[{v:w.m,c:'var(--m)',n:'Morning'},{v:w.e,c:'var(--e)',n:'Evening'},{v:w.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
-    table=`<thead><tr><th>Week (Mon–Sun)</th><th class="r">Working / off</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">vs last week</th></tr></thead><tbody>${WK.map((w,i)=>`<tr><td>${wkLabel(w.k)}</td><td class="r">${w.days} / ${w.off}</td><td class="r">${mE(w,'m')}</td><td class="r">${mE(w,'e')}</td><td class="r"><b>${inr(w.m+w.e+(w.u||0))}</b></td><td class="r">${chg(w.m+w.e+(w.u||0),i?WK[i-1].m+WK[i-1].e:0)}</td></tr>`).join('')}</tbody>`;
+    groups=WK.map(w=>({label:dm(w.k),tip:'Week '+wkLabel(w.k)+' · '+w.days+' working days',bars:[[{v:w.m,c:'var(--m)',n:'Credit'},{v:w.e,c:'var(--e)',n:'Evening'},{v:w.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
+    table=`<thead><tr><th>Week (Mon–Sun)</th><th class="r">Working / off</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">vs last week</th></tr></thead><tbody>${WK.map((w,i)=>`<tr><td>${wkLabel(w.k)}</td><td class="r">${w.days} / ${w.off}</td><td class="r">${mE(w,'m')}</td><td class="r">${mE(w,'e')}</td><td class="r"><b>${inr(w.m+w.e+(w.u||0))}</b></td><td class="r">${chg(w.m+w.e+(w.u||0),i?WK[i-1].m+WK[i-1].e:0)}</td></tr>`).join('')}</tbody>`;
     const B=['1–7','8–14','15–21','22–28','29–31'];const grid=months.map(ym=>{const c=[0,0,0,0,0];for(const r of work)if(r.d.startsWith(ym))c[Math.min(4,Math.floor((+r.d.slice(8)-1)/7))]+=tot(r);return{ym,c}});
     const gmax=Math.max(1,...grid.flatMap(g=>g.c));const avg=[0,1,2,3,4].map(i=>grid.length?grid.reduce((s,g)=>s+g.c[i],0)/grid.length:0);
     extra=`<section class="card"><h2>Compare weeks across months</h2><p class="note" style="margin:0 0 10px">Total Credit in each week of the month. Darker blue means more income; bold is that month’s best week.</p>
@@ -1241,15 +1242,15 @@ function viewIncome(){
     const ws=all.filter(r=>!r.off&&!r.none),mt=ws.reduce((s2,r)=>s2+tot(r),0),offs=all.filter(r=>r.off).length,nones=all.filter(r=>r.none).length;
     const bd=ws.reduce((a2,r)=>!a2||tot(r)>tot(a2)?r:a2,null),ld=ws.reduce((a2,r)=>!a2||tot(r)<tot(a2)?r:a2,null);
     const fd=d=>FULLDAY[new Date(d+'T00:00').getDay()];
-    groups=all.map(r=>({label:String(+r.d.slice(8)),tip:dl(r.d)+' · '+fd(r.d)+(r.off?' · Off day':r.none?' · Nothing entered':''),bars:[[{v:r.m,c:'var(--m)',n:'Morning'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
-    let prev=0;table=`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
+    groups=all.map(r=>({label:String(+r.d.slice(8)),tip:dl(r.d)+' · '+fd(r.d)+(r.off?' · Off day':r.none?' · Nothing entered':''),bars:[[{v:r.m,c:'var(--m)',n:'Credit'},{v:r.e,c:'var(--e)',n:'Evening'},{v:r.u||0,c:'var(--u)',n:'Total only (no split)'}]]}));
+    let prev=0;table=`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
       if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r offtx" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
       if(r.none)return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r note" colspan="4" data-l="Status">Nothing entered</td></tr>`;
       const c=chg(tot(r),prev);prev=tot(r);return`<tr class="wdrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r amt am">${mE(r,'m')}</td><td class="r amt ae">${mE(r,'e')}</td><td class="r amt"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).join('')}</tbody>`;
     const i=months.indexOf(ym),pm=months[i-1],nm=months[i+1];
     top=`<section class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">${ym?ymLabel(ym):''}, every day</h2>
       <div class="acts"><button class="btn" type="button" ${pm?`data-gm="${pm}"`:'disabled'}>‹ ${pm?ymLabel(pm):'Previous'}</button><button class="btn" type="button" ${nm?`data-gm="${nm}"`:'disabled'}>${nm?ymLabel(nm):'Next'} ›</button><button class="btn" type="button" data-iv="mtotal">All months</button></div></div>
-      <div class="kpis" style="margin-top:12px"><div class="kpi"><span>Total Credit</span><b>${inr(mt)}</b><small>${ws.some(r=>r.u)&&!ws.some(r=>r.m||r.e)?'total only, no morning/evening split':`morning ${inr(ws.reduce((s2,r)=>s2+r.m,0))} · evening ${inr(ws.reduce((s2,r)=>s2+r.e,0))}`}</small></div>
+      <div class="kpis" style="margin-top:12px"><div class="kpi"><span>Credit</span><b>${inr(mt)}</b><small>${ws.some(r=>r.u)&&!ws.some(r=>r.m||r.e)?'total only, no morning/evening split':''}</small></div>
       <div class="kpi"><span>Working days</span><b>${ws.length}</b><small>${offs} off day${offs===1?'':'s'}${nones?' · '+nones+' not entered':''}</small></div>
       <div class="kpi"><span>Average per working day</span><b>${inr(ws.length?mt/ws.length:0)}</b></div>
       <div class="kpi"><span>Best day</span><b>${bd?inr(tot(bd)):'—'}</b><small>${bd?dl(bd.d)+' · '+fd(bd.d):''}</small></div>
@@ -1258,10 +1259,10 @@ function viewIncome(){
   if((st.iv==='mtotal'||st.iv==='mavg')&&mW.length>1){
     if(!st.ca||!mW.find(r=>r.ym===st.ca))st.ca=mW[mW.length-2].ym;if(!st.cb||!mW.find(r=>r.ym===st.cb))st.cb=mW[mW.length-1].ym;
     const A=mW.find(r=>r.ym===st.ca),Bm=mW.find(r=>r.ym===st.cb);
-    const rows=[['Morning',A.m,Bm.m],['Evening',A.e,Bm.e],['Total Credit',A.m+A.e+(A.u||0),Bm.m+Bm.e+(Bm.u||0)],['Working days',A.days,Bm.days,1],['Avg per working day',(A.m+A.e+(A.u||0))/A.days,(Bm.m+Bm.e+(Bm.u||0))/Bm.days],['Business',A.biz,Bm.biz],['Nett income',A.m+A.e+(A.u||0)+A.biz,Bm.m+Bm.e+(Bm.u||0)+Bm.biz]];
+    const rows=[['Credit',A.m,Bm.m],['Evening',A.e,Bm.e],['Total Credit',A.m+A.e+(A.u||0),Bm.m+Bm.e+(Bm.u||0)],['Working days',A.days,Bm.days,1],['Avg per working day',(A.m+A.e+(A.u||0))/A.days,(Bm.m+Bm.e+(Bm.u||0))/Bm.days],['Business',A.biz,Bm.biz],['Nett income',A.m+A.e+(A.u||0)+A.biz,Bm.m+Bm.e+(Bm.u||0)+Bm.biz]];
     const opt=cur=>mW.map(r=>`<option value="${r.ym}" ${r.ym===cur?'selected':''}>${ymLabel(r.ym)}</option>`).join('');
     extra=`<section class="card"><h2>Compare two months</h2><div class="frow" style="margin-top:0"><label>First month<select id="ca" class="in">${opt(st.ca)}</select></label><label>Second month<select id="cb" class="in">${opt(st.cb)}</select></label></div>
-    <div class="scroll" style="margin-top:12px"><table style="min-width:420px"><thead><tr><th></th><th class="r">${ymLabel(A.ym)}</th><th class="r">${ymLabel(Bm.ym)}</th><th class="r">Difference</th></tr></thead><tbody>${rows.map(([l,a,b,isN])=>`<tr><td class="${l==='Morning'?'tm':l==='Evening'?'te':''}">${l}</td><td class="r">${isN?a:inr(a)}</td><td class="r">${isN?b:inr(b)}</td><td class="r">${b-a===0?'<span class="note">same</span>':`<span class="${b>a?'upc':'dnc'}">${b>a?'▲ +':'▼ −'}${isN?Math.abs(b-a):inr(Math.abs(b-a)).slice(0)}</span> ${a?`<span class="note">(${Math.round((b-a)/a*100)}%)</span>`:''}`}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <div class="scroll" style="margin-top:12px"><table style="min-width:420px"><thead><tr><th></th><th class="r">${ymLabel(A.ym)}</th><th class="r">${ymLabel(Bm.ym)}</th><th class="r">Difference</th></tr></thead><tbody>${rows.map(([l,a,b,isN])=>`<tr><td class="${l==='Credit'?'tm':l==='Evening'?'te':''}">${l}</td><td class="r">${isN?a:inr(a)}</td><td class="r">${isN?b:inr(b)}</td><td class="r">${b-a===0?'<span class="note">same</span>':`<span class="${b>a?'upc':'dnc'}">${b>a?'▲ +':'▼ −'}${isN?Math.abs(b-a):inr(Math.abs(b-a)).slice(0)}</span> ${a?`<span class="note">(${Math.round((b-a)/a*100)}%)</span>`:''}`}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   const titles={mtotal:'Total Credit by month',mavg:'Average per working day, by month',weekly:'Total Credit by week',daily:'Every day, '+(st.month?ymLabel(st.month):'')+' (empty bars are off days)'};
   const Wd=[1,2,3,4,5,6,0].map(w=>{const rs=work.filter(r=>new Date(r.d+'T00:00').getDay()===w);const n=rs.length||1;return{w,n:rs.length,off:inc.filter(r=>r.off&&new Date(r.d+'T00:00').getDay()===w).length,m:rs.reduce((s,r)=>s+r.m,0)/n,e:rs.reduce((s,r)=>s+r.e,0)/n,u:rs.reduce((s,r)=>s+(r.u||0),0)/n}});
@@ -1269,12 +1270,12 @@ function viewIncome(){
   h+=top+`<section class="card"><h2>${titles[st.iv]}</h2>${(st.iv==='mtotal'||st.iv==='mavg')?'<p class="note" style="margin:0 0 6px">Tap a month’s bar or name to see every day of that month.</p>':''}${L}${fig('c2')}<p class="note" style="margin:8px 0 0">Business amount is not included here; it is in the Overview.</p></section>${extra}
   <div class="grid2"><section class="card"><h2>Each day of ${esc(ymLabel(CM.ym))}, up or down</h2><p class="note" style="margin:0 0 6px">Newest day first. Change the month at the top of the page.</p><div class="scroll" style="max-height:520px;overflow-y:auto"><table class="stack">${(()=>{const ym=CM.ym,t=todayISO(),end=ym===t.slice(0,7)?t:monthEnd(ym);
     const keep=st.year;st.year='all';const by={};for(const r of data().inc)if(r.d.startsWith(ym))by[r.d]=r;st.year=keep;const all=[];if(ym)for(let d=ym+'-01';d<=end;d=addDays(d,1))all.push(by[d]||{d,m:0,e:0,none:true});
-    let prev=0;return`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
+    let prev=0;return`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
       if(r.off)return`<tr class="offrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r offtx" colspan="4" data-l="Status"><b>Off day</b></td></tr>`;
       if(r.none)return`<tr><td>${dl(r.d)}</td><td>${dd}</td><td class="r note" colspan="4" data-l="Status">Nothing entered</td></tr>`;
       const c=chg(tot(r),prev);prev=tot(r);return`<tr class="wdrow"><td>${dl(r.d)}</td><td>${dd}</td><td class="r amt am">${mE(r,'m')}</td><td class="r amt ae">${mE(r,'e')}</td><td class="r amt"><b>${inr(tot(r))}</b></td><td class="r">${c}</td></tr>`}).reverse().join('')}</tbody>`})()}</table></div></section>
   <section class="card"><h2>Average by weekday</h2><p class="note" style="margin:0 0 8px">${bw.n?'Your best day is usually '+FULLDAY[bw.w]+'.':''}</p>
-  <table><thead><tr><th>Day</th><th class="r tm">Morning</th><th class="r te">Evening</th><th class="r">Total Credit</th><th class="r">Off days</th></tr></thead><tbody>${Wd.map(w=>`<tr><td>${WD[w.w]}${w===bw&&w.n?' <span class="upc">best</span>':''}</td><td class="r">${mE(w,'m')}</td><td class="r">${mE(w,'e')}</td><td class="r"><b>${inr(w.m+w.e+(w.u||0))}</b></td><td class="r">${w.off}</td></tr>`).join('')}</tbody></table></section></div>`;
+  <table><thead><tr><th>Day</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">Off days</th></tr></thead><tbody>${Wd.map(w=>`<tr><td>${WD[w.w]}${w===bw&&w.n?' <span class="upc">best</span>':''}</td><td class="r">${mE(w,'m')}</td><td class="r">${mE(w,'e')}</td><td class="r"><b>${inr(w.m+w.e+(w.u||0))}</b></td><td class="r">${w.off}</td></tr>`).join('')}</tbody></table></section></div>`;
   $('#view').innerHTML=h;
   document.querySelectorAll('[data-iv]').forEach(b=>b.onclick=()=>{st.iv=b.dataset.iv;render()});
   document.querySelectorAll('[data-gm]').forEach(b=>b.onclick=()=>goMonth(b.dataset.gm));
@@ -1324,7 +1325,7 @@ function viewSearch(){
     const what=(terms.length?esc(terms.join(', ')):'All expenses')+(pm?' paid by '+esc(pm):'');
     const MS=MODES_IN(preMode);const mt={};for(const m of MS)mt[m]={a:0,n:0};for(const x of preMode){const o=mt[modeOf(x)];o.a+=x.amt;o.n++}
     const mAll=preMode.reduce((s2,x)=>s2+x.amt,0)||1;const GM={};for(const k of ks)GM[k]={};for(const x of preMode){const k=key(x.d);(GM[k]||(GM[k]={}))[modeOf(x)]=(GM[k][modeOf(x)]||0)+x.amt}
-    const order=scope&&g==='day'?ks:ks.slice().reverse();
+    const order=ks.slice().reverse();
     const modeCard=preMode.length?`<section class="card"><h2>Cash vs GPay${scope?' · '+esc(ymLabel(scope)):''}</h2>
     ${MS.map(m=>`<div class="mrow"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${modeCol(m)};margin-right:6px"></i><b>${esc(m)}</b> <span class="note">${mt[m].n} ${mt[m].n===1?'time':'times'}</span></span><span class="r"><b class="exc">${inr(mt[m].a)}</b> <span class="note">${Math.round(mt[m].a/mAll*100)}%</span></span><span class="t"><i style="width:${Math.max(.5,mt[m].a/mAll*100).toFixed(1)}%;background:${modeCol(m)}"></i></span></div>`).join('')}
     <h3 style="margin:16px 0 6px;font-size:16px">By ${unit}</h3>${leg(MS.map(m=>[modeCol(m),esc(m)]))}${fig('c5',240)}
@@ -1337,7 +1338,7 @@ function viewSearch(){
     <div class="kpi"><span>Last spent</span><b>${hit[0]?esc(dm(hit[0].d)):'—'}</b><small>${hit[0]?esc(hit[0].item)+' '+inr(hit[0].amt):''}</small></div></div>
     ${hit.length?`<section class="card"><h2>${what}, ${scope&&g==='day'?esc(ymLabel(scope))+', day by day':{day:'daily',week:'weekly',month:'monthly',quarter:'quarterly',year:'yearly'}[g]}</h2>${fig('c3',280)}
     ${scope&&g==='day'?`<div class="acts" style="margin-top:12px">${(()=>{const i=xmonths.indexOf(scope),pm=xmonths[i-1],nm=xmonths[i+1];return`<button class="btn" type="button" ${pm?`data-xgo="${pm}"`:'disabled'}>‹ ${pm?ymLabel(pm):'Previous'}</button><button class="btn" type="button" ${nm?`data-xgo="${nm}"`:'disabled'}>${nm?ymLabel(nm):'Next'} ›</button><button class="btn" type="button" data-xall="1">All months</button>`})()}</div>
-    <div class="scroll" style="margin-top:12px;max-height:620px;overflow-y:auto"><table class="stack"><thead><tr><th>Day</th><th class="r">Spent</th><th>What you spent on</th></tr></thead><tbody>${ks.map(k=>{const its=byDay[k]||[];return`<tr><td style="white-space:nowrap">${esc(dl(k))} · ${WD[new Date(k+'T00:00').getDay()]}</td><td class="r exc"><b>${G[k]?inr(G[k]):'<span class="note">—</span>'}</b></td><td class="items">${its.length?its.map(x=>`${esc(x.item)} <span class="exc">${inr(x.amt)}</span>${x.mode?` <span class="note">(${esc(x.mode)})</span>`:''}`).join(' · '):'<span class="note">No spending</span>'}</td></tr>`}).join('')}
+    <div class="scroll" style="margin-top:12px;max-height:620px;overflow-y:auto"><table class="stack"><thead><tr><th>Day</th><th class="r">Spent</th><th>What you spent on</th></tr></thead><tbody>${ks.slice().reverse().map(k=>{const its=byDay[k]||[];return`<tr><td style="white-space:nowrap">${esc(dl(k))} · ${WD[new Date(k+'T00:00').getDay()]}</td><td class="r exc"><b>${G[k]?inr(G[k]):'<span class="note">—</span>'}</b></td><td class="items">${its.length?its.map(x=>`${esc(x.item)} <span class="exc">${inr(x.amt)}</span>${x.mode?` <span class="note">(${esc(x.mode)})</span>`:''}`).join(' · '):'<span class="note">No spending</span>'}</td></tr>`}).join('')}
     <tr style="font-weight:700"><td>Total ${esc(ymLabel(scope))}</td><td class="r exc">${inr(tot)}</td><td class="note">${hit.length} entries · ${ks.filter(k=>G[k]>0).length} days with spending</td></tr></tbody></table></div></section>`
     :`<div class="scroll" style="margin-top:12px;max-height:460px;overflow-y:auto"><table><thead><tr><th>${unit[0].toUpperCase()+unit.slice(1)}</th><th class="r">Spent</th><th class="r">vs previous ${unit}</th></tr></thead><tbody>${ks.slice().reverse().map(k=>{const i=ks.indexOf(k);return`<tr><td>${g==='month'?`<button class="lnk" type="button" data-xgo="${k}">${esc(lab(k))} ›</button>`:esc(lab(k))}</td><td class="r exc">${G[k]?inr(G[k]):'<span class="note">—</span>'}</td><td class="r">${G[k]?chg(G[k],i?G[ks[i-1]]:0).replace('upc','tmp').replace('dnc','upc').replace('tmp','dnc'):''}</td></tr>`}).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">For spending, ▲ (more spent) shows in red and ▼ in green.${g==='month'?' Tap a month to see every day of it.':''}</p></section>`}
     ${modeCard}<div class="grid2"><section class="card"><h2>${terms.length?'Names matched':'Top items'}</h2>${names.slice(0,terms.length?100:15).map(n=>`<button class="hb" type="button" data-q="${esc(n.name)}"><span>${esc(n.name)}</span><span class="note">${n.n} ${n.n===1?'time':'times'}</span><span class="r exc">${inr(n.amt)}</span></button>`).join('')}</section>
@@ -1839,6 +1840,17 @@ $('#installBtn').onclick=async()=>{if(!deferredInstall)return;deferredInstall.pr
 addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;flash('Money Diary is installed. Open it from your home screen.')});
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
+</script>
+<script>/* Budget Book: one credit amount per day (no morning / evening), Credit page shows Daily and Monthly only */
+(function(){const tidy=()=>{const v=document.getElementById('view');if(!v)return;
+  for(const t of v.querySelectorAll('table')){if(t.dataset.bbt==='1')continue;const hs=[...(t.tHead?t.tHead.rows[0].cells:[])];const hide=new Set();hs.forEach((h,i)=>{if(h.classList.contains('te')||h.classList.contains('tm'))hide.add(i)});
+    if(hide.size){for(const tr of t.rows){let col=0;for(const c of[...tr.cells]){const span=c.colSpan||1;let n=0;for(let k=col;k<col+span;k++)if(hide.has(k))n++;if(n===span)c.style.display='none';else if(n)c.colSpan=span-n;col+=span}}}
+    for(const tr of t.tBodies[0]?t.tBodies[0].rows:[]){const c=tr.cells[0];if(c&&/^(Evening|Credit)$/.test(c.textContent.trim()))tr.style.display='none'}t.dataset.bbt='1'}
+  for(const s of v.querySelectorAll('.legend span'))if(/^(Evening|Credit)\b/.test(s.textContent.trim()))s.style.display='none';
+  for(const b of v.querySelectorAll('[data-iv]')){if(b.dataset.iv==='mavg'||b.dataset.iv==='weekly')b.style.display='none';if(b.dataset.iv==='mtotal'&&b.textContent!=='Monthly')b.textContent='Monthly'}
+  const fe=document.getElementById('fe');if(fe){const l=fe.closest('label');if(l)l.style.display='none'}};
+  let q=0;const run=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;tidy()})};
+  const start=()=>{const v=document.getElementById('view');if(!v)return setTimeout(start,50);new MutationObserver(run).observe(v,{childList:true,subtree:true});run()};start()})();
 </script>
 </body>
 </html>
