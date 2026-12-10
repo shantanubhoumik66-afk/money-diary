@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Budget Book</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="bb-2026.12.10.3">
+<meta name="app-version" content="bb-2026.12.10.4">
 <meta name="theme-color" content="#064e3b">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -791,7 +791,7 @@ const mfOf=ym=>Object.values(mfFOf(ym)).reduce((a,b)=>a+b,0);
 const dkOf=ym=>DB.dk&&DB.dk.m&&DB.dk.m[ym]?DB.dk.m[ym]:null;
 /* business = My Shop's monthly nett; months before My Shop keep their old amount */
 const bizBase=ym=>DB.manualM[ym]&&DB.manualM[ym].biz!=null?Math.max(0,DB.manualM[ym].biz):DB.biz[ym]||0;
-const bizOf=ym=>!SHARE&&dkOf(ym)?dkOf(ym).nett:bizBase(ym);
+const bizOf=ym=>0;
 const hasData=()=>Object.keys(DB.months).length+Object.keys(DB.manual).length+Object.keys(DB.mf).length+Object.keys(DB.biz).length+Object.keys((DB.dk&&DB.dk.m)||{}).length>0;
 function monthRows(){
   const{inc,exp}=data();const M={};const g=k=>M[k]||(M[k]={ym:k,m:0,e:0,u:0,x:0,mf:0,biz:0,days:0,off:0});
@@ -899,7 +899,7 @@ function lineSm(title,col,vals,S,tf){const W=300,H=96,pl=4,pr=4,pt=14,pb=18;if(!
     ${vals.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="${n>30?2.4:3.6}" fill="${col}"><title>${esc(S.lab(S.ks[i]))}: ${inr(v)}</title></circle>`).join('')}
     <text x="0" y="${H-3}" font-size="10" fill="currentColor" fill-opacity=".75">${esc(S.lab(S.ks[0]))}</text><text x="${W}" y="${H-3}" font-size="10" text-anchor="end" fill="currentColor" fill-opacity=".75">${esc(S.lab(S.ks[n-1]))}</text></svg></div>`}
 const tfSel=tf=>`<select class="ovtf" aria-label="Time frame"><option value="week" ${tf==='week'?'selected':''}>Weekly</option><option value="month" ${tf==='month'?'selected':''}>Monthly</option></select>`;
-function ovCharts(){const tf=ovTf(),S=ovSeries(tf);return lineSm('Total credit + business','#ffd60a',S.c,S,tf)+lineSm('Total expenses','#ff4d6d',S.x,S,tf)+lineSm('Saved after expenses','#2ee59d',S.s,S,tf)}
+function ovCharts(){const tf=ovTf(),S=ovSeries(tf);return lineSm('Total credit','#ffd60a',S.c,S,tf)+lineSm('Total expenses','#ff4d6d',S.x,S,tf)+lineSm('Saved after expenses','#2ee59d',S.s,S,tf)}
 function alignOv(){return;const box=$('#ovCharts'),hk=$('.ovhero .hk'),l=$('.ovhero .ovl');if(!box||!hk||!l)return;hk.style.marginTop='0px';if(hk.getBoundingClientRect().left>l.getBoundingClientRect().right-4)hk.style.marginTop=(box.getBoundingClientRect().top-hk.getBoundingClientRect().top)+'px'}
 addEventListener('resize',()=>{try{alignOv()}catch(e){}});
 function bindOv(){const box=$('#ovCharts');if(!box)return;requestAnimationFrame(alignOv);box.onchange=e=>{if(!e.target.classList.contains('ovtf'))return;try{localStorage.setItem('md.ovtf',e.target.value)}catch(_){}box.innerHTML=ovCharts()}}
@@ -946,7 +946,7 @@ function askAnswer(raw){const q=' '+raw.toLowerCase().replace(/[’']/g,"'").rep
   const defP=st.year&&st.year!=='all'?{label:st.year,from:st.year+'-01-01',to:st.year+'-12-31',unit:'year'}:{label:'all time',from:'0000-01-01',to:'9999-12-31',unit:'all'};
   const per=P[0]||defP;const mode=/\bcash\b/.test(q)?'Cash':/\b(gpay|online|upi|google pay|phonepe|paytm)\b/.test(q)?'GPay':null;
   let met=(ASKMET.find(([,re])=>re.test(q))||[])[0];const it=askItem(q,D);
-  if(!met&&!(it&&it.term)&&!mode&&!P.length&&!/\b(top|best|worst|highest|lowest|average|compare|last time|when)\b/.test(q))return{head:'I can answer questions about your credit, business, expenses, savings, MF and off days.',lines:['Try: “How much spent on petrol this month?”, “Compare credit Oct vs Nov”, “Which month I saved most?”, “Top 5 expenses this year”.']};
+  if(!met&&!(it&&it.term)&&!mode&&!P.length&&!/\b(top|best|worst|highest|lowest|average|compare|last time|when)\b/.test(q))return{head:'I can answer questions about your credit, expenses, savings, MF and off days.',lines:['Try: “How much spent on petrol this month?”, “Compare credit Oct vs Nov”, “Which month I saved most?”, “Top 5 expenses this year”.']};
   if(!met)met=it&&it.term?'x':mode?'x':'credit';
   const f={item:met==='x'&&it&&it.term?it.term:null,mode:met==='x'?mode:null};const mlab=(ASKMET.find(a=>a[0]===met)||[,,'Total'])[2]+(f.item?' on '+(it.label||f.item.toUpperCase()):'')+(f.mode?' ('+(f.mode==='Cash'?'cash':'GPay / online')+')':'');
   const lines=[];let head='';
@@ -980,8 +980,8 @@ function askAnswer(raw){const q=' '+raw.toLowerCase().replace(/[’']/g,"'").rep
   if(met==='x'&&r.xn)lines.push(`${r.xn} payment${r.xn===1?'':'s'}${f.item&&r.last?` · last on ${goDay(r.last.d)} (${inr(r.last.amt)})`:''}.`);
   if(met==='x'&&!f.item&&!f.mode&&r.x){const top=Object.values(r.items).sort((a,b)=>b.amt-a.amt).slice(0,3);lines.push('Biggest: '+top.map(x=>`${goItem(x.name)} ${inr(x.amt)}`).join(', ')+'.')}
   if(met==='credit')lines.push(`${r.days} working day${r.days===1?'':'s'}, ${r.off} off.`);
-  if(met==='saved'||met==='net')lines.push(`Credit ${inr(r.credit)} + Business ${inr(Math.round(r.biz))} − Expenses ${inr(r.x)}${met==='net'?` − MF ${inr(Math.round(r.mf))}`:''}.`);
-  if((met==='biz'||met==='mf'||met==='nett'||met==='saved'||met==='net')&&(per.unit==='day'||per.unit==='week'))lines.push('Business and MF are monthly, so they are spread evenly over the days.');
+  if(met==='saved'||met==='net')lines.push(`Credit ${inr(r.credit)} − Expenses ${inr(r.x)}${met==='net'?` − MF ${inr(Math.round(r.mf))}`:''}.`);
+  if((met==='biz'||met==='mf'||met==='nett'||met==='saved'||met==='net')&&(per.unit==='day'||per.unit==='week'))lines.push('MF is monthly, so it is spread evenly over the days.');
   return{head,lines}}
 /* answers link to the exact records so you can check them */
 const goA=(go,v,txt)=>`<a href="#" class="askgo" data-go="${go}" data-v="${esc(v)}">${txt}</a>`;
@@ -1134,7 +1134,7 @@ function viewAdd(){
   <p style="margin:14px 0 0">Expenses this day: <b id="fx" class="exc">₹0</b></p>
   <div class="acts" style="margin-top:14px"><button class="btn pri" type="button" id="save">Save day</button>${man?'<button class="btn" type="button" id="undo">Remove my app entry for this day</button>':''}</div>
   <p id="fmsg" style="margin:10px 0 0;min-height:1.5em"></p></section>
-  <section class="card"><h2>Monthly business amount and MF</h2><p class="note" style="margin:0 0 8px">These are monthly, like in your yearly overview sheet.</p>
+  <section class="card"><h2>Monthly MF</h2><p class="note" style="margin:0 0 8px">These are monthly, like in your yearly overview sheet.</p>
   <div class="frow"><label>Month<select id="em" class="in">${yms.map(k=>`<option value="${k}" ${k===st.em?'selected':''}>${ymLabel(k)}</option>`).join('')}</select></label><label>Business amount ₹${SHARE?`<input id="eb" class="in" inputmode="numeric" value="${bizOf(st.em)||''}" placeholder="0">`:`<input id="eb" class="in" value="${bizOf(st.em)?inr(bizOf(st.em)):''}" placeholder="₹0" readonly tabindex="-1" style="background:var(--mist,rgba(127,127,127,.12));cursor:default">`}</label>
   ${fundNames.map((f,i)=>`<label>${esc(f)} ₹<input class="in ef" data-f="${esc(f)}" inputmode="numeric" value="${F[f]||''}" placeholder="0"></label>`).join('')}</div>
   <div class="acts" style="margin-top:12px"><button class="btn pri" type="button" id="msave">Save month</button>${DB.manualM[st.em]?'<button class="btn" type="button" id="mundo">Use the Excel values again</button>':''}</div><p id="mmsg" style="margin:10px 0 0"></p></section>
@@ -1267,7 +1267,7 @@ function viewIncome(){
   const titles={mtotal:'Total Credit by month',mavg:'Average per working day, by month',weekly:'Total Credit by week',daily:'Every day, '+(st.month?ymLabel(st.month):'')+' (empty bars are off days)'};
   const Wd=[1,2,3,4,5,6,0].map(w=>{const rs=work.filter(r=>new Date(r.d+'T00:00').getDay()===w);const n=rs.length||1;return{w,n:rs.length,off:inc.filter(r=>r.off&&new Date(r.d+'T00:00').getDay()===w).length,m:rs.reduce((s,r)=>s+r.m,0)/n,e:rs.reduce((s,r)=>s+r.e,0)/n,u:rs.reduce((s,r)=>s+(r.u||0),0)/n}});
   const bw=Wd.reduce((a,b)=>b.m+b.e+(b.u||0)>a.m+a.e+(a.u||0)?b:a,Wd[0]);
-  h+=top+`<section class="card"><h2>${titles[st.iv]}</h2>${(st.iv==='mtotal'||st.iv==='mavg')?'<p class="note" style="margin:0 0 6px">Tap a month’s bar or name to see every day of that month.</p>':''}${L}${fig('c2')}<p class="note" style="margin:8px 0 0">Business amount is not included here; it is in the Overview.</p></section>${extra}
+  h+=top+`<section class="card"><h2>${titles[st.iv]}</h2>${(st.iv==='mtotal'||st.iv==='mavg')?'<p class="note" style="margin:0 0 6px">Tap a month’s bar or name to see every day of that month.</p>':''}${L}${fig('c2')}</section>${extra}
   <div class="grid2"><section class="card"><h2>Each day of ${esc(ymLabel(CM.ym))}, up or down</h2><p class="note" style="margin:0 0 6px">Newest day first. Change the month at the top of the page.</p><div class="scroll" style="max-height:520px;overflow-y:auto"><table class="stack">${(()=>{const ym=CM.ym,t=todayISO(),end=ym===t.slice(0,7)?t:monthEnd(ym);
     const keep=st.year;st.year='all';const by={};for(const r of data().inc)if(r.d.startsWith(ym))by[r.d]=r;st.year=keep;const all=[];if(ym)for(let d=ym+'-01';d<=end;d=addDays(d,1))all.push(by[d]||{d,m:0,e:0,none:true});
     let prev=0;return`<thead><tr><th>Date</th><th>Day</th><th class="r tm">Credit</th><th class="r te">Evening</th><th class="r">Credit</th><th class="r">vs previous working day</th></tr></thead><tbody>${all.map(r=>{const dd=WD[new Date(r.d+'T00:00').getDay()];
@@ -1843,10 +1843,12 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 </script>
 <script>/* Budget Book: one credit amount per day (no morning / evening), Credit page shows Daily and Monthly only */
 (function(){const tidy=()=>{const v=document.getElementById('view');if(!v)return;
-  for(const t of v.querySelectorAll('table')){if(t.dataset.bbt==='1')continue;const hs=[...(t.tHead?t.tHead.rows[0].cells:[])];const hide=new Set();hs.forEach((h,i)=>{if(h.classList.contains('te')||h.classList.contains('tm'))hide.add(i)});
+  for(const t of v.querySelectorAll('table')){if(t.dataset.bbt==='1')continue;const hs=[...(t.tHead?t.tHead.rows[0].cells:[])];const hide=new Set();hs.forEach((h,i)=>{if(h.classList.contains('te')||h.classList.contains('tm')||/^Business$/.test(h.textContent.trim()))hide.add(i)});
     if(hide.size){for(const tr of t.rows){let col=0;for(const c of[...tr.cells]){const span=c.colSpan||1;let n=0;for(let k=col;k<col+span;k++)if(hide.has(k))n++;if(n===span)c.style.display='none';else if(n)c.colSpan=span-n;col+=span}}}
-    for(const tr of t.tBodies[0]?t.tBodies[0].rows:[]){const c=tr.cells[0];if(c&&/^(Evening|Credit)$/.test(c.textContent.trim()))tr.style.display='none'}t.dataset.bbt='1'}
-  for(const s of v.querySelectorAll('.legend span'))if(/^(Evening|Credit)\b/.test(s.textContent.trim()))s.style.display='none';
+    for(const tr of t.tBodies[0]?t.tBodies[0].rows:[]){const c=tr.cells[0];if(c&&/^(Evening|Credit|Business)$/.test(c.textContent.trim()))tr.style.display='none'}t.dataset.bbt='1'}
+  for(const s of v.querySelectorAll('.legend span'))if(/^(Evening|Credit|Business)\b/.test(s.textContent.trim()))s.style.display='none';
+  for(const sp of v.querySelectorAll('span'))if(/^(Business( amount)?|Nett credit)$/.test(sp.textContent.trim())&&sp.parentElement&&sp.parentElement!==v)sp.parentElement.style.display='none';
+  const eb=document.getElementById('eb');if(eb){const l=eb.closest('label');if(l)l.style.display='none'}
   for(const b of v.querySelectorAll('[data-iv]')){if(b.dataset.iv==='mavg'||b.dataset.iv==='weekly')b.style.display='none';if(b.dataset.iv==='mtotal'&&b.textContent!=='Monthly')b.textContent='Monthly'}
   const fe=document.getElementById('fe');if(fe){const l=fe.closest('label');if(l)l.style.display='none'}};
   let q=0;const run=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;tidy()})};

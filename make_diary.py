@@ -1,7 +1,7 @@
 # Builds Budget Book (diary/index.html) from Money Diary's index.html: new name, green icon, "I have paid" yearly activation.
 # Money Diary itself (index.html) is not changed by this.   Run:  python3 make_diary.py
 import re
-BB_VERSION = 'bb-2026.12.10.3'
+BB_VERSION = 'bb-2026.12.10.4'
 s = open('index.html', encoding='utf-8').read()
 paid = open('diary/paid.js', encoding='utf-8').read()
 one = open('diary/onecredit.js', encoding='utf-8').read()
@@ -35,6 +35,13 @@ for a, b in [
     ('mark the day as off if Morning and Evening are empty', 'mark the day as off if no credit is entered'),
     ('add morning, evening, an expense, or tick Off day.', 'add credit, an expense, or tick Off day.'),
     ('Write your daily credit (morning and evening) and expenses.', 'Write your daily credit and expenses.'),
+    ('const bizOf=ym=>!SHARE&&dkOf(ym)?dkOf(ym).nett:bizBase(ym);', 'const bizOf=ym=>0;'),
+    ("lineSm('Total credit + business'", "lineSm('Total credit'"),
+    ('<p class="note" style="margin:8px 0 0">Business amount is not included here; it is in the Overview.</p>', ''),
+    ('Credit ${inr(r.credit)} + Business ${inr(Math.round(r.biz))} − Expenses', 'Credit ${inr(r.credit)} − Expenses'),
+    ("lines.push('Business and MF are monthly, so they are spread evenly over the days.')", "lines.push('MF is monthly, so it is spread evenly over the days.')"),
+    ('I can answer questions about your credit, business, expenses,', 'I can answer questions about your credit, expenses,'),
+    ('Monthly business amount and MF', 'Monthly MF'),
 ]:
     assert a in s, a[:50]
     s = s.replace(a, b, 1)
