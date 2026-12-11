@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Budget Book</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="bb-2026.12.10.4">
+<meta name="app-version" content="bb-2026.12.11.5">
 <meta name="theme-color" content="#064e3b">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -754,9 +754,9 @@ function demo(){
       if(!M.inc[iso].off&&!M.inc[iso].m&&!M.inc[iso].e)M.inc[iso].m=3000;
       for(const[n,a,b,p,md]of items)if(rnd()<p)M.exp.push({d:iso,item:n,amt:Math.round(a+rnd()*(b-a)),mode:md});
     }
-    months[ym]=M;mfF[ym]={'Angel One MF':40000,'Groww MF':15000};mf[ym]=55000;biz[ym]=Math.round((25000+rnd()*20000)/10)*10;
+    months[ym]=M;mfF[ym]={'MF':55000};mf[ym]=55000;biz[ym]=Math.round((25000+rnd()*20000)/10)*10;
   }
-  DB=Object.assign(blank(),{months,mf,mfF,biz,funds:[{name:'ANGEL ONE',inv:440000,roi:.12,val:492800},{name:'GROWW',inv:165000,roi:.14,val:188100}],demo:true});
+  DB=Object.assign(blank(),{months,mf,mfF,biz,funds:[{name:'MF',inv:605000,roi:.125,val:680900}],demo:true});
   lastSheets=[];st.year=null;$('#status').innerHTML='';render();
 }
 
@@ -786,7 +786,7 @@ function data(){
   inc.sort((a,b)=>a.d<b.d?-1:1);exp.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   return{inc,exp};
 }
-const mfFOf=ym=>(DB.manualM[ym]&&DB.manualM[ym].mf)||DB.mfF[ym]||(DB.mf[ym]?{MF:DB.mf[ym]}:{});
+const mfFOf=ym=>{const o=(DB.manualM[ym]&&DB.manualM[ym].mf)||DB.mfF[ym]||(DB.mf[ym]?{MF:DB.mf[ym]}:{});const t=Object.values(o).reduce((a,b)=>a+(+b||0),0);return t?{MF:t}:{}};
 const mfOf=ym=>Object.values(mfFOf(ym)).reduce((a,b)=>a+b,0);
 const dkOf=ym=>DB.dk&&DB.dk.m&&DB.dk.m[ym]?DB.dk.m[ym]:null;
 /* business = My Shop's monthly nett; months before My Shop keep their old amount */
@@ -1084,10 +1084,10 @@ function viewOverview(){
 function viewInvest(){
   const rows=monthRows().filter(r=>r.mf);const tot=rows.reduce((s,r)=>s+r.mf,0),inc=rows.reduce((s,r)=>s+r.m+r.e+(r.u||0)+r.biz,0);
   const funds=[...new Set(rows.flatMap(r=>Object.keys(mfFOf(r.ym))))];const cols=['var(--m)','var(--e)','var(--b)','var(--x)'];
-  const H=DB.funds||[];const hI=H.reduce((s,f)=>s+f.inv,0),hV=H.reduce((s,f)=>s+(f.val||0),0);
+  const H=(DB.funds&&DB.funds.length)?[DB.funds.reduce((a,f)=>({name:'MF',inv:a.inv+(+f.inv||0),val:a.val+(+f.val||0),roi:0}),{name:'MF',inv:0,val:0,roi:0})].map(f=>({...f,roi:f.inv?(f.val-f.inv)/f.inv:0})):[];const hI=H.reduce((s,f)=>s+f.inv,0),hV=H.reduce((s,f)=>s+(f.val||0),0);
   let h='';
   if(H.length)h+=`<section class="card"><h2>Your holdings</h2><div class="scroll"><table style="min-width:520px"><thead><tr><th>Fund account</th><th class="r">Invested</th><th class="r">ROI</th><th class="r">Value</th><th class="r">Gain</th></tr></thead><tbody>${H.map(f=>`<tr><td>${esc(f.name)}</td><td class="r">${inr(f.inv)}</td><td class="r">${f.roi?(f.roi*100).toFixed(2)+'%':'—'}</td><td class="r">${f.val?inr(f.val):'—'}</td><td class="r ${f.val>=f.inv?'upc':'dnc'}">${f.val?inr(f.val-f.inv):'—'}</td></tr>`).join('')}<tr style="font-weight:700"><td>Total</td><td class="r">${inr(hI)}</td><td class="r">${hI&&hV?((hV/hI-1)*100).toFixed(2)+'%':''}</td><td class="r">${hV?inr(hV):'—'}</td><td class="r">${hV?inr(hV-hI):''}</td></tr></tbody></table></div><p class="note" style="margin:8px 0 0">From the INVEST and ROI block of your yearly overview sheet.</p></section>`;
-  if(!rows.length){$('#view').innerHTML=h+`<section class="card"><h2>No monthly MF amounts yet</h2><p style="margin:0">They come from the MF columns of your yearly overview sheet (like “Angel oneMF” and “Groww MF”), or you can type them on the <a href="#add">Add entry</a> page.</p></section>`;return}
+  if(!rows.length){$('#view').innerHTML=h+`<section class="card"><h2>No monthly MF amounts yet</h2><p style="margin:0">They come from the MF columns of your yearly overview sheet (like “MF”), or you can type them on the <a href="#add">Add entry</a> page.</p></section>`;return}
   h=`<div class="kpis"><div class="kpi"><span>Invested in ${esc(st.year==='all'?'all years':st.year)}</span><b>${inr(tot)}</b><small>${rows.length} months</small></div>
   <div class="kpi"><span>Average per month</span><b>${inr(tot/rows.length)}</b></div>
   <div class="kpi"><span>Share of income</span><b>${inc?Math.round(tot/inc*100):0}%</b><small>of Nett income, same months</small></div>
@@ -1114,9 +1114,8 @@ function viewAdd(){
   const names=itemTotals(Object.values(D).flatMap(o=>o.exp)).map(t=>t.name);
   const yms=[...new Set([todayISO().slice(0,7),...Object.keys(DB.months),...Object.keys(DB.mf),...Object.keys(DB.biz),...Object.keys(DB.manualM),...Object.keys((DB.dk&&DB.dk.m)||{})])].sort().reverse();
   if(!st.em||!yms.includes(st.em))st.em=todayISO().slice(0,7);
-  const fundNames=[...new Set([...Object.values(DB.mfF).flatMap(o=>Object.keys(o)),...Object.values(DB.manualM).flatMap(o=>Object.keys(o.mf||{}))])];
-  if(!fundNames.length)fundNames.push('Angel One MF','Groww MF');
-  const F=mfFOf(st.em);
+  const fundNames=['MF'];
+  const F={MF:Object.values(mfFOf(st.em)).reduce((a,b)=>a+(+b||0),0)};
   const mine=Object.keys(DB.manual).sort().reverse();const myM=[...new Set(mine.map(x=>x.slice(0,7)))];
   $('#view').innerHTML=`<section class="card entry"><h2>Add or edit a day</h2>
   <div class="frow"><label>Date<input type="date" id="fd" class="in" value="${d}" max="2099-12-31"></label><div class="note" style="padding-bottom:12px"><b style="color:var(--ink)">${FULLDAY[new Date(d+'T00:00').getDay()]}</b> · ${man?'<span class="upc">added in the app</span>':xl?'from your Excel file':'new day'}</div></div>
