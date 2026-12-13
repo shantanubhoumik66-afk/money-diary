@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Diary</title>
 <!-- Change app-version on every update so installed apps show the "Update now" bar -->
-<meta name="app-version" content="2026.12.08.96">
+<meta name="app-version" content="2026.12.13.97">
 <meta name="theme-color" content="#0b0a14">
 <script>try{var lk=localStorage.getItem("md.look");if(lk&&lk!=="midnight")document.documentElement.dataset.look=lk}catch(e){}</script>
 <meta name="description" content="Your personal budget diary">
@@ -455,9 +455,10 @@ function mergeDB(L,R){
    o.backupOff=Math.max(L.backupOff||0,R.backupOff||0);if(best&&best[0])o.backup=best[0];else delete o.backup}
   if(L.link||R.link)o.link=(R.link&&(!L.link||(R.link.t||0)>(L.link.t||0)))?R.link:L.link;
   if(L.dk||R.dk)o.dk=(R.dk&&(!L.dk||(R.dk.at||0)>(L.dk.at||0)))?R.dk:L.dk;
+  if(L.roiM||R.roiM){o.roiM={};for(const k of new Set([...Object.keys(L.roiM||{}),...Object.keys(R.roiM||{})])){const a=(L.roiM||{})[k],b=(R.roiM||{})[k];o.roiM[k]=!a?b:!b?a:(b.t||0)>(a.t||0)?b:a}}
   return o;
 }
-const sig=db=>JSON.stringify([db.impT||0,db.manual,db.manualM,db.del,db.delM,db.dk&&db.dk.at]);
+const sig=db=>JSON.stringify([db.impT||0,db.manual,db.manualM,db.del,db.delM,db.dk&&db.dk.at,db.roiM]);
 /* My Shop link: its monthly nett becomes the Business amount here */
 async function applyLink(){if(SHARE)return;try{const k=localStorage.getItem('dukaan.link');if(k&&(!DB.link||DB.link.key!==k))DB.link={key:k,t:Date.now()}}catch(e){}
   if(!DB.link)return;const C=[];try{const l=localStorage.getItem('dukaan.linkfile');if(l)C.push(l)}catch(e){}
@@ -1085,10 +1086,12 @@ function viewOverview(){
 function viewInvest(){
   const rows=monthRows().filter(r=>r.mf);const tot=rows.reduce((s,r)=>s+r.mf,0),inc=rows.reduce((s,r)=>s+r.m+r.e+(r.u||0)+r.biz,0);
   const funds=[...new Set(rows.flatMap(r=>Object.keys(mfFOf(r.ym))))];const cols=['var(--m)','var(--e)','var(--b)','var(--x)'];
-  const H=DB.funds||[];const hI=H.reduce((s,f)=>s+f.inv,0),hV=H.reduce((s,f)=>s+(f.val||0),0);
+  const roiOf=f=>{const m=DB.roiM&&DB.roiM[f.name];return m&&m.roi!=null?m.roi:(f.roi||0)};
+  const H=(DB.funds||[]).map(f=>{const m=DB.roiM&&DB.roiM[f.name]&&DB.roiM[f.name].roi!=null;const roi=roiOf(f);return{...f,roi,ed:m,val:m?Math.round(f.inv*(1+roi)):(f.val||(roi?Math.round(f.inv*(1+roi)):0))}});
+  const hI=H.reduce((s,f)=>s+f.inv,0),hV=H.reduce((s,f)=>s+(f.val||0),0);
   let h='';
-  if(H.length)h+=`<section class="card"><h2>Your holdings</h2><div class="scroll"><table style="min-width:520px"><thead><tr><th>Fund account</th><th class="r">Invested</th><th class="r">ROI</th><th class="r">Value</th><th class="r">Gain</th></tr></thead><tbody>${H.map(f=>`<tr><td>${esc(f.name)}</td><td class="r">${inr(f.inv)}</td><td class="r">${f.roi?(f.roi*100).toFixed(2)+'%':'—'}</td><td class="r">${f.val?inr(f.val):'—'}</td><td class="r ${f.val>=f.inv?'upc':'dnc'}">${f.val?inr(f.val-f.inv):'—'}</td></tr>`).join('')}<tr style="font-weight:700"><td>Total</td><td class="r">${inr(hI)}</td><td class="r">${hI&&hV?((hV/hI-1)*100).toFixed(2)+'%':''}</td><td class="r">${hV?inr(hV):'—'}</td><td class="r">${hV?inr(hV-hI):''}</td></tr></tbody></table></div><p class="note" style="margin:8px 0 0">From the INVEST and ROI block of your yearly overview sheet.</p></section>`;
-  if(!rows.length){$('#view').innerHTML=h+`<section class="card"><h2>No monthly MF amounts yet</h2><p style="margin:0">They come from the MF columns of your yearly overview sheet (like “Angel oneMF” and “Groww MF”), or you can type them on the <a href="#add">Add entry</a> page.</p></section>`;return}
+  if(H.length)h+=`<section class="card"><h2>Your holdings</h2><div class="scroll"><table style="min-width:520px"><thead><tr><th>Fund account</th><th class="r">Invested</th><th class="r">ROI</th><th class="r">Value</th><th class="r">Gain</th></tr></thead><tbody>${H.map((f,i)=>`<tr data-fi="${i}"><td>${esc(f.name)}</td><td class="r">${inr(f.inv)}</td><td class="r" style="white-space:nowrap"><input class="in roiin" data-fn="${esc(f.name)}" data-inv="${f.inv}" inputmode="decimal" value="${(f.roi*100).toFixed(2).replace(/\.?0+$/,'')}" aria-label="ROI % for ${esc(f.name)}" style="width:76px;min-height:34px;padding:4px 8px;text-align:right;font-weight:700"> %${f.ed?` <button type="button" class="btn sm" data-rr="${esc(f.name)}" title="Use the sheet’s ROI again" style="padding:2px 8px;min-height:30px">↺</button>`:''}</td><td class="r fv">${f.val?inr(f.val):'—'}</td><td class="r fg ${f.val>=f.inv?'upc':'dnc'}">${f.val?inr(f.val-f.inv):'—'}</td></tr>`).join('')}<tr style="font-weight:700" id="fTot"><td>Total</td><td class="r">${inr(hI)}</td><td class="r tr">${hI&&hV?((hV/hI-1)*100).toFixed(2)+'%':''}</td><td class="r tv">${hV?inr(hV):'—'}</td><td class="r tg">${hV?inr(hV-hI):''}</td></tr></tbody></table></div><p class="note" style="margin:8px 0 0">Type a new ROI % and the value and gain change by themselves (value = invested × (1 + ROI)). ↺ goes back to the ROI from your yearly overview sheet.</p></section>`;
+  if(!rows.length){$('#view').innerHTML=h+`<section class="card"><h2>No monthly MF amounts yet</h2><p style="margin:0">They come from the MF columns of your yearly overview sheet (like “Angel oneMF” and “Groww MF”), or you can type them on the <a href="#add">Add entry</a> page.</p></section>`;bindRoi();return}
   h=`<div class="kpis"><div class="kpi"><span>Invested in ${esc(st.year==='all'?'all years':st.year)}</span><b>${inr(tot)}</b><small>${rows.length} months</small></div>
   <div class="kpi"><span>Average per month</span><b>${inr(tot/rows.length)}</b></div>
   <div class="kpi"><span>Share of income</span><b>${inc?Math.round(tot/inc*100):0}%</b><small>of Nett income, same months</small></div>
@@ -1097,7 +1100,17 @@ function viewInvest(){
   <div class="scroll" style="margin-top:12px"><table style="min-width:520px"><thead><tr><th>Month</th>${funds.map(f=>`<th class="r">${esc(f)}</th>`).join('')}<th class="r">Total</th><th class="r">% of income</th></tr></thead><tbody>${rows.map(r=>{const F=mfFOf(r.ym),a=r.m+r.e+(r.u||0)+r.biz;return`<tr><td>${ymLabel(r.ym)}</td>${funds.map(f=>`<td class="r">${F[f]?inr(F[f]):'—'}</td>`).join('')}<td class="r"><b>${inr(r.mf)}</b></td><td class="r">${a?Math.round(r.mf/a*100)+'%':'—'}</td></tr>`}).join('')}</tbody></table></div></section>`;
   $('#view').innerHTML=h;
   chart('c4',rows.map(r=>{const F=mfFOf(r.ym);return{label:ymLabel(r.ym).slice(0,3),tip:ymLabel(r.ym),bars:[funds.map((f,i)=>({v:F[f]||0,c:cols[i%4],n:f}))]}}));
+  bindRoi();
 }
+/* ROI % typed on the Mutual funds page -> value and gain follow */
+function bindRoi(){const ins=[...document.querySelectorAll('.roiin')];if(!ins.length)return;
+  const totals=()=>{let I=0,V=0;for(const x of ins){const inv=+x.dataset.inv,r=parseFloat(x.value);I+=inv;V+=isFinite(r)?Math.round(inv*(1+r/100)):0}const t=$('#fTot');if(!t)return;
+    t.querySelector('.tv').textContent=V?inr(V):'—';t.querySelector('.tg').textContent=V?inr(V-I):'';t.querySelector('.tr').textContent=I&&V?((V/I-1)*100).toFixed(2)+'%':''};
+  for(const x of ins){const row=x.closest('tr');
+    x.oninput=()=>{const inv=+x.dataset.inv,r=parseFloat(x.value);const v=isFinite(r)?Math.round(inv*(1+r/100)):0;row.querySelector('.fv').textContent=v?inr(v):'—';const g=row.querySelector('.fg');g.textContent=v?inr(v-inv):'—';g.className='r fg '+(v>=inv?'upc':'dnc');totals()};
+    x.onchange=async()=>{const r=parseFloat(x.value);if(!isFinite(r)||r<=-100){flash('Type the ROI as a number, like 12.5',true);return}DB.roiM=DB.roiM||{};DB.roiM[x.dataset.fn]={roi:r/100,t:Date.now()};await persist();flash('✓ ROI for '+x.dataset.fn+' saved: '+r+'%');viewInvest()};
+    x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();x.blur()}}}
+  document.querySelectorAll('[data-rr]').forEach(b=>b.onclick=async()=>{DB.roiM=DB.roiM||{};DB.roiM[b.dataset.rr]={roi:null,t:Date.now()};await persist();viewInvest()})}
 
 /* ---------- add entry ---------- */
 const xrow=(x={})=>`<div class="xrow"><input class="xi" list="items" placeholder="Product summary" aria-label="Product summary" value="${esc(x.item||'')}"><input class="xa" inputmode="decimal" placeholder="Amount ₹" aria-label="Expense amount" value="${x.amt||''}"><select class="xm" aria-label="Payment mode">${['Cash','GPay','UPI','Card'].concat(x.mode&&!['Cash','GPay','UPI','Card'].includes(fixMode(x.mode))?[x.mode]:[]).map(m=>`<option ${m===fixMode(x.mode||st.lastMode||'Cash')?'selected':''}>${esc(m)}</option>`).join('')}</select><button type="button" class="btn xdel" aria-label="Remove this expense">×</button></div>`;
