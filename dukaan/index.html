@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="app-version" content="2026.12.08.96">
+<meta name="app-version" content="2026.12.15.97">
 <title>My Shop</title>
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -442,7 +442,7 @@ function cmpHTML(){const S=salesByMonth(),sel=[...new Set(cmpSel())].sort(),cur=
    <p class="note" style="margin:0">Tap the months you want to compare.</p>
    <div class="chips">${pre.map(([n,t])=>`<button type="button" class="chip" data-cpre="${n}">${t} months</button>`).join('')}</div>
    <div class="chips" style="flex-wrap:wrap">${cmpMonths().map(k=>`<button type="button" class="chip ${sel.includes(k)?'on':''}" data-cm="${k}" aria-pressed="${sel.includes(k)}">${ymS(k)}</button>`).join('')}</div>
-   ${cmpChart(sel,S)}${cmpDiff(sel,S)}</section>`}
+   ${cmpChart(sel,S)}${cmpDiff(sel,S)}</section>${dayCmpHTML()}`}
 function cmpChart(sel,S){if(!sel.length)return'<p class="empty">Pick at least one month.</p>';
   const W=Math.max(320,sel.length*86),H=230,top=34,bot=40,ph=H-top-bot,max=Math.max(1,...sel.map(k=>S[k]||0));const bw=Math.min(46,(W/sel.length)*0.5);
   const bars=sel.map((k,i)=>{const v=S[k]||0,cx=(i+0.5)*W/sel.length,h=Math.max(v?3:0,v/max*ph),y=top+ph-h;
@@ -452,21 +452,37 @@ function cmpChart(sel,S){if(!sel.length)return'<p class="empty">Pick at least on
   return`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.min(W,560)}px;max-height:260px" role="img" aria-label="Sales by month: ${sel.map(k=>ymL(k)+' '+inr(S[k]||0)).join(', ')}">
    <line x1="0" x2="${W}" y1="${top+ph}" y2="${top+ph}" stroke="var(--line)" stroke-width="1.5"/>${bars}</svg></div>`}
 /* which customers made the sales go up or down between two months */
-function cmpWhy(a,b){const M={};const add=(bl,k)=>{const id=bl.cust?bl.cust.id:'walkin';const o=M[id]||(M[id]={id,name:bl.cust?(custById(bl.cust.id)||bl.cust).name:'Walk-in customers',a:0,b:0});o[k]+=bl.total};
-  for(const bl of DB.bills){if(bl.date.startsWith(a))add(bl,'a');else if(bl.date.startsWith(b))add(bl,'b')}
-  const L=Object.values(M).map(x=>({...x,a:r2(x.a),b:r2(x.b),d:r2(x.b-x.a)})).filter(x=>Math.abs(x.d)>0.005);
+function whyRows(inA,inB){const M={};const add=(bl,k)=>{const id=bl.cust?bl.cust.id:'walkin';const o=M[id]||(M[id]={id,name:bl.cust?(custById(bl.cust.id)||bl.cust).name:'Walk-in customers',a:0,b:0});o[k]+=bl.total};
+  for(const bl of DB.bills){if(inA(bl.date))add(bl,'a');else if(inB(bl.date))add(bl,'b')}
+  return Object.values(M).map(x=>({...x,a:r2(x.a),b:r2(x.b),d:r2(x.b-x.a)})).filter(x=>Math.abs(x.d)>0.005)}
+/* one line naming the customers that made most of the difference */
+function whyShort(inA,inB){const L=whyRows(inA,inB).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d)).slice(0,3);if(!L.length)return'';
+  return'Mainly: '+L.map(x=>`<span class="${x.d>0?'grn':'red'}" style="font-weight:700;display:inline">${esc(x.name)} ${x.d>0?'+':'−'}${inr(Math.abs(x.d))}${!x.a?' (new)':!x.b?' (did not buy)':''}</span>`).join(', ')}
+function cmpWhy(a,b,la,lb){const inA=typeof a==='function'?a:d=>d.startsWith(a),inB=typeof b==='function'?b:d=>d.startsWith(b);la=la||ymS(a);lb=lb||ymS(b);
+  const L=whyRows(inA,inB);
   const nw=L.filter(x=>!x.a).sort((p,q)=>q.d-p.d),up=L.filter(x=>x.a&&x.d>0).sort((p,q)=>q.d-p.d),dn=L.filter(x=>x.d<0).sort((p,q)=>p.d-q.d);
   const m2=v=>'₹'+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const it=x=>`<a class="li" href="${x.id==='walkin'?'#bills':'#party/'+x.id}"><span class="t"><b>${esc(x.name)}</b><small>${ymS(a)} ${inr(x.a)} → ${ymS(b)} ${inr(x.b)}${!x.b?' · did not buy':''}</small></span><span class="a ${x.d>0?'grn':'red'}" style="white-space:nowrap">${!x.a?'★ +'+m2(x.d)+'<br><small>new</small>':`${x.d>0?'▲ +':'▼ −'}${m2(x.d)}<br><small>(${x.d>0?'+':'−'}${Math.abs(Math.round(x.d/x.a*1000)/10)}%)</small>`}</span></a>`;
+  const it=x=>`<a class="li" href="${x.id==='walkin'?'#bills':'#party/'+x.id}"><span class="t"><b>${esc(x.name)}</b><small>${la} ${inr(x.a)} → ${lb} ${inr(x.b)}${!x.b?' · did not buy':''}</small></span><span class="a ${x.d>0?'grn':'red'}" style="white-space:nowrap">${!x.a?'★ +'+m2(x.d)+'<br><small>new</small>':`${x.d>0?'▲ +':'▼ −'}${m2(x.d)}<br><small>(${x.d>0?'+':'−'}${Math.abs(Math.round(x.d/x.a*1000)/10)}%)</small>`}</span></a>`;
   const tot=A=>r2(A.reduce((s,x)=>s+x.d,0));
   const part=(t,A,cls)=>A.length?`<h4 class="${cls}" style="margin:10px 0 2px">${t} · ${A.length} customer${A.length===1?'':'s'} · ${tot(A)>0?'+':'−'}${m2(tot(A))}</h4><div class="list">${A.slice(0,12).map(it).join('')}</div>${A.length>12?`<p class="note" style="margin:2px 0">…and ${A.length-12} more (${tot(A.slice(12))>0?'+':'−'}${m2(tot(A.slice(12)))})</p>`:''}`:'';
-  return L.length?part('▲ Took more than last month',up,'grn')+part('★ New customers (did not buy in '+ymS(a)+')',nw,'grn')+part('▼ Took less than last month',dn,'red'):'<p class="note">No change by customer.</p>'}
+  return L.length?part('▲ Took more than '+la,up,'grn')+part('★ New customers (did not buy in '+la+')',nw,'grn')+part('▼ Took less than '+la,dn,'red'):'<p class="note">No change by customer.</p>'}
 function cmpDiff(sel,S){if(sel.length<2)return'';const row=(a,b)=>{const x=S[a]||0,y=S[b]||0,d=y-x,pc=x?Math.round(d/x*100):null;
-    return`<details class="cmpw"><summary class="li" style="list-style:none"><span class="t"><b>${ymS(a)} → ${ymS(b)}</b><small>${inr(x)} → ${inr(y)} · <u>tap to see why</u></small></span><span class="a ${d>0?'grn':d<0?'red':''}">${d>0?'▲ +':d<0?'▼ −':''}${inr(Math.abs(d))}${pc!=null&&d?`<br><small>${d>0?'+':'−'}${Math.abs(pc)}%</small>`:''}</span></summary>
+    return`<details class="cmpw"><summary class="li" style="list-style:none"><span class="t"><b>${ymS(a)} → ${ymS(b)}</b><small>${inr(x)} → ${inr(y)}</small>${d?`<small style="display:block;margin-top:2px">${whyShort(q=>q.startsWith(a),q=>q.startsWith(b))} · <u>tap for all</u></small>`:''}</span><span class="a ${d>0?'grn':d<0?'red':''}">${d>0?'▲ +':d<0?'▼ −':''}${inr(Math.abs(d))}${pc!=null&&d?`<br><small>${d>0?'+':'−'}${Math.abs(pc)}%</small>`:''}</span></summary>
      <div style="padding:2px 0 10px 8px;border-left:3px solid var(--line);margin-left:4px">${cmpWhy(a,b)}</div></details>`};
   const pairs=[];for(let i=1;i<sel.length;i++)pairs.push(row(sel[i-1],sel[i]));if(sel.length>2)pairs.push(row(sel[0],sel[sel.length-1]).replace('<b>','<b>Overall: '));
   return`<div class="list">${pairs.join('')}</div>`}
-function bindCmp(){const card=$('#cmpCard');if(!card)return;const save=a=>{try{localStorage.setItem('myshop.cmp',JSON.stringify(a))}catch(e){}card.outerHTML=cmpHTML();bindCmp()};
+/* same date of last month: one day, and month-to-date */
+function sameDayPrev(d){const[y,m,dd]=d.split('-').map(Number);const py=m===1?y-1:y,pm=m===1?12:m-1;const last=new Date(py,pm,0).getDate();return py+'-'+pad(pm)+'-'+pad(Math.min(dd,last))}
+function dayCmpHTML(){const D=st.dcmp&&st.dcmp<=today()?st.dcmp:today(),P=sameDayPrev(D),dS=D.slice(0,8)+'01',pS=P.slice(0,8)+'01';
+  const sum=f=>{let t=0,n=0;for(const b of DB.bills)if(f(b.date)){t+=b.total;n++}return{t:r2(t),n}};
+  const box=(title,la,lb,fa,fb)=>{const A=sum(fa),B=sum(fb),d=r2(B.t-A.t),pc=A.t?Math.round(d/A.t*1000)/10:null;
+    return`<details class="cmpw"><summary class="li" style="list-style:none"><span class="t"><b>${title}</b><small>${la}: ${inr(A.t)} (${A.n} inv.) → ${lb}: ${inr(B.t)} (${B.n} inv.)</small>${d?`<small style="display:block;margin-top:2px">${whyShort(fa,fb)} · <u>tap for all</u></small>`:''}</span><span class="a ${d>0?'grn':d<0?'red':''}" style="white-space:nowrap">${d>0?'▲ +':d<0?'▼ −':''}${inr(Math.abs(d))}${pc!=null&&d?`<br><small>${d>0?'+':'−'}${Math.abs(pc)}%</small>`:!A.t&&B.t?'<br><small>no sales before</small>':''}</span></summary>
+     <div style="padding:2px 0 10px 8px;border-left:3px solid var(--line);margin-left:4px">${cmpWhy(fa,fb,la,lb)}</div></details>`};
+  return`<section class="card stack" id="dcmpCard"><div class="row"><h2 class="sp">Day comparison</h2><input type="date" class="in" id="dcmpD" value="${D}" max="${today()}" style="width:auto;min-height:36px" aria-label="Date to compare"></div>
+   <p class="note" style="margin:0">${dl(D)} compared with the same date last month, ${dl(P)}.</p>
+   <div class="list">${box('That day',dl(P),dl(D),q=>q===P,q=>q===D)}${box('Month so far',`1–${+P.slice(8)} ${ymS(P.slice(0,7))}`,`1–${+D.slice(8)} ${ymS(D.slice(0,7))}`,q=>q>=pS&&q<=P,q=>q>=dS&&q<=D)}</div></section>`}
+function bindDayCmp(){const i=$('#dcmpD');if(!i)return;i.onchange=()=>{st.dcmp=i.value||today();$('#dcmpCard').outerHTML=dayCmpHTML();bindDayCmp()}}
+function bindCmp(){bindDayCmp();const card=$('#cmpCard');if(!card)return;const save=a=>{try{localStorage.setItem('myshop.cmp',JSON.stringify(a))}catch(e){}const dc=$('#dcmpCard');if(dc)dc.remove();card.outerHTML=cmpHTML();bindCmp()};
   card.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const k=b.dataset.cm;let a=cmpSel();a=a.includes(k)?a.filter(x=>x!==k):[...a,k];save(a)});
   card.querySelectorAll('[data-cpre]').forEach(b=>b.onclick=()=>{const n=+b.dataset.cpre;save(cmpMonths().slice(0,n).reverse())})}
 /* ---------- year on Home, all-years summary, customer performance ---------- */
